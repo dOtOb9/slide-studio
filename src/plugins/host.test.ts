@@ -296,7 +296,6 @@ describe('plugin-api', () => {
 
 describe('API 1.5（書き出しの形式 exporters を足した）の後方互換', () => {
   it.each(['1.0', '1.1', '1.2', '1.3', '1.4'])('apiVersion %s のプラグインも登録でき、exporters の無いプラグインの部品はそのまま動き、書き出しの一覧には出ない', (version) => {
-    expect(API_VERSION).toBe('1.5');
     const container = document.createElement('div');
     const plugin = registerPlugin(
       {
@@ -316,6 +315,54 @@ describe('API 1.5（書き出しの形式 exporters を足した）の後方互�
     unmount();
     expect(container.textContent).toBe('');
     expect(exportersOf(listPlugins())).toEqual([]);
+  });
+});
+
+describe('API 1.6（updateElement の style と moveElement を足した）の後方互換', () => {
+  it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'])('apiVersion %s のプラグインも登録でき、style を渡さない updateElement は今の style を変えずに位置と中身だけを変える', (version) => {
+    expect(API_VERSION).toBe('1.6');
+    expect(isCompatible(version)).toBe(true);
+    registerPlugin(
+      {
+        name: 'old',
+        apiVersion: version,
+        update: (m: Model) => {
+          const slide = m.deck.slides[2];
+          const circle = slide.elements[2];
+          return api.edit(m, api.updateElement(m.deck, slide.id, circle.id, { rect: { x: 10 }, html: 'old' }));
+        },
+      },
+      'external',
+    );
+    const before = setup();
+    const after = update(before, { type: 'old/Moved' });
+    const [was, now] = [before.deck.slides[2].elements[2], after.deck.slides[2].elements[2]];
+    expect(now.rect.x).toBe(10);
+    expect(now.html).toBe('old');
+    expect(now.style).toBe(was.style);
+    expect(after.history.past).toHaveLength(1);
+  });
+
+  it('外部プラグインは api から moveElement で重なり順を変え、updateElement で style を変えられる', () => {
+    registerPlugin(
+      {
+        name: 'front',
+        apiVersion: '1.6',
+        update: (m: Model) => {
+          const slide = m.deck.slides[2];
+          const back = slide.elements[0];
+          const moved = api.moveElement(m.deck, slide.id, back.id, slide.elements.length - 1);
+          return api.edit(m, api.updateElement(moved, slide.id, back.id, { style: 'color:red' }));
+        },
+      },
+      'external',
+    );
+    const before = setup();
+    const after = update(before, { type: 'front/Raised' });
+    const elements = after.deck.slides[2].elements;
+    expect(elements[elements.length - 1].id).toBe(before.deck.slides[2].elements[0].id);
+    expect(elements[elements.length - 1].style).toBe('color:red');
+    expect(pluginApi.moveElement).toBe(api.moveElement);
   });
 });
 
