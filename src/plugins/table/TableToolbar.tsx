@@ -14,6 +14,10 @@ const counts = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 const sizeLabel = ({ rows, cols }: Size) => `${rows} 行 × ${cols} 列`;
 
+function keepEscapeThatClosedThePickerFromDeselecting(e: KeyboardEvent) {
+  e.stopPropagation();
+}
+
 function useCloseOnPointerDownOutsideOrEscape(
   ref: RefObject<HTMLElement | null>,
   open: boolean,
@@ -25,7 +29,9 @@ function useCloseOnPointerDownOutsideOrEscape(
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      keepEscapeThatClosedThePickerFromDeselecting(e);
+      setOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
