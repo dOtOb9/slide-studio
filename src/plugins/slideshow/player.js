@@ -12,10 +12,21 @@
   let current = 0;
   let presenter = null;
 
+  function slideNodesWithImagesFromTable(ownerDocument, slide) {
+    const inertUntilAttached = ownerDocument.createElement('template');
+    inertUntilAttached.innerHTML = slideCss + slide.html;
+    inertUntilAttached.content.querySelectorAll('img[src]').forEach((img) => {
+      const key = img.getAttribute('src');
+      if (Object.prototype.hasOwnProperty.call(data.images, key)) img.setAttribute('src', data.images[key]);
+    });
+    return inertUntilAttached.content;
+  }
+
   function drawSlide(host, index) {
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const slide = data.slides[index];
-    root.innerHTML = slide ? slideCss + slide.html : '';
+    if (slide) root.replaceChildren(slideNodesWithImagesFromTable(host.ownerDocument, slide));
+    else root.replaceChildren();
   }
 
   function fitInto(box) {
@@ -72,6 +83,12 @@
     presenterPart('elapsed').textContent = elapsedText(Date.now() - presenter.startedAt);
   }
 
+  function resetElapsed() {
+    if (!presenterIsOpen()) return;
+    presenter.startedAt = Date.now();
+    tickElapsed();
+  }
+
   function show(index) {
     current = Math.min(lastIndex, Math.max(0, index));
     screen.dataset.current = String(current);
@@ -105,6 +122,11 @@
     win.document.title = '発表者の画面 - ' + data.title;
     win.document.body.innerHTML = document.getElementById('presenter-template').innerHTML;
     win.document.addEventListener('keydown', onKey);
+    const resetButton = presenterPart('reset-elapsed');
+    resetButton.addEventListener('click', () => {
+      resetElapsed();
+      resetButton.blur();
+    });
     win.addEventListener('resize', fitPresenter);
     win.setInterval(tickElapsed, 1000);
     tickElapsed();
@@ -125,6 +147,7 @@
     else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     else if (e.key === 'p' || e.key === 'P') openPresenter();
     else if (e.key === 'n' || e.key === 'N') toggleNotesOverlay();
+    else if (e.key === 'r' || e.key === 'R') resetElapsed();
     else return;
     e.preventDefault();
   }
