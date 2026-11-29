@@ -207,6 +207,7 @@ interface Player {
   key(key: string, target?: DomWindow): void;
   current(): number;
   shownSlideTitle(): string | undefined;
+  passTime(ms: number): void;
 }
 
 async function play({
@@ -217,11 +218,22 @@ async function play({
 } = {}): Promise<Player> {
   const html = await (await runExporter(exporter(), { deck, images: imagesOfDeck, fileName: 'talk.html' })).text();
   const popup = popupBlocked ? null : new JSDOM('<!doctype html><html><head></head><body></body></html>').window;
-  if (popup) openedWindows.push(popup);
+  const clock = { now: 1_000_000 };
+  const presenterTicks: (() => void)[] = [];
+  if (popup) {
+    openedWindows.push(popup);
+    Object.assign(popup, {
+      setInterval: (tick: () => void) => {
+        presenterTicks.push(tick);
+        return 0;
+      },
+    });
+  }
   const openedWindowNames: string[] = [];
   const { window } = new JSDOM(html, {
     runScripts: 'dangerously',
     beforeParse(w) {
+      (w as unknown as typeof globalThis).Date.now = () => clock.now;
       Object.assign(w, {
         open: (_url: string, name: string) => {
           openedWindowNames.push(name);
@@ -251,6 +263,10 @@ async function play({
     },
     current: () => Number(doc.querySelector<HTMLElement>('.screen')!.dataset.current),
     shownSlideTitle: () => doc.querySelector('.screen .slide')!.shadowRoot?.querySelector('[data-ph="title"]')?.textContent ?? undefined,
+    passTime(ms) {
+      clock.now += ms;
+      presenterTicks.forEach((tick) => tick());
+    },
   };
 }
 
@@ -378,6 +394,49 @@ describe('発表用 HTML の表示（JS）', () => {
     p.key('ArrowRight');
     expect(srcIn(main)).toBe(pngUri);
     expect(srcIn(presenterSlide('current'))).toBe(pngUri);
+  });
+
+  it('発表者の画面の経過時間は、開いてからの時間を出す', async () => {
+    const p = await play();
+    p.key('p');
+    p.passTime(65_000);
+    expect(p.popup!.document.querySelector('[data-presenter="elapsed"]')!.textContent).toBe('01:05');
+  });
+
+  it.each([
+    ['発表者の画面', 'presenter'],
+    ['元の画面', 'main'],
+  ] as const)('%sで R を押すと、経過時間を 0 に戻し、そこから数え直す', async (_, where) => {
+    const p = await play();
+    p.key('p');
+    const elapsed = () => p.popup!.document.querySelector('[data-presenter="elapsed"]')!.textContent;
+    p.passTime(65_000);
+    p.key('r', where === 'presenter' ? p.popup! : p.window);
+    expect(elapsed()).toBe('00:00');
+    p.passTime(3_000);
+    expect(elapsed()).toBe('00:03');
+    p.passTime(10_000);
+    p.key('R', p.popup!);
+    expect(elapsed()).toBe('00:00');
+  });
+
+  it('発表者の画面の経過時間の隣のボタンでも 0 に戻せる（アイコンだけのボタンで、title と aria-label 付き）', async () => {
+    const p = await play();
+    p.key('p');
+    const doc = p.popup!.document;
+    p.passTime(65_000);
+    const button = doc.querySelector<HTMLButtonElement>('button[data-presenter="reset-elapsed"]')!;
+    expect(button.getAttribute('title')).toBeTruthy();
+    expect(button.getAttribute('aria-label')).toBe(button.getAttribute('title'));
+    expect(button.querySelector('svg')).not.toBeNull();
+    button.click();
+    expect(doc.querySelector('[data-presenter="elapsed"]')!.textContent).toBe('00:00');
+  });
+
+  it('発表者の画面を開いていないときの R は何もしない（落ちない）', async () => {
+    const p = await play();
+    expect(() => p.key('r')).not.toThrow();
+    expect(p.current()).toBe(0);
   });
 
   it('Ctrl などを押しながらのキーは横取りしない（ブラウザの操作を邪魔しない）', async () => {

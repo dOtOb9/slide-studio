@@ -14,13 +14,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 
 const PRESENTER_CSS = `
 body { margin: 0; height: 100vh; box-sizing: border-box; padding: 12px; display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr 1fr; gap: 12px; background: #1b1d21; color: #e8e8e8; font: 16px/1.5 system-ui, sans-serif; }
-header { grid-column: 1 / 3; display: flex; gap: 24px; font-size: 22px; font-variant-numeric: tabular-nums; }
+header { grid-column: 1 / 3; display: flex; align-items: center; gap: 24px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.elapsed { display: flex; align-items: center; gap: 8px; }
+.elapsed button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: none; border-radius: 6px; background: #2a2d33; color: inherit; cursor: pointer; }
+.elapsed button:hover { background: #3a3e46; }
+.elapsed svg { width: 18px; height: 18px; }
 .box { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000; border-radius: 6px; }
 .current { grid-row: 2 / 4; }
 .frame { flex: none; overflow: hidden; }
 .slide { transform-origin: 0 0; }
 .notes { overflow: auto; margin: 0; padding: 12px 16px; border-radius: 6px; background: #2a2d33; font-size: 22px; white-space: pre-wrap; }
 `;
+
+const RESET_ELAPSED_LABEL = '経過時間を 0 に戻す（R）';
+
+const LUCIDE_ROTATE_CCW_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 
 const HINT = '→・Space・クリックで次へ　F 全画面　P 発表者の画面　N ノート';
 
@@ -93,7 +103,13 @@ export async function slideshowHtml({ deck, images, fileName }: ExportInput): Pr
     `<div class="hint">${escapeHtml(HINT)}</div>`,
     '<template id="presenter-template">',
     `<style>${PRESENTER_CSS}</style>`,
-    '<header><span data-presenter="position"></span><span data-presenter="elapsed"></span></header>',
+    '<header>',
+    '<span data-presenter="position"></span>',
+    '<span class="elapsed">',
+    '<span data-presenter="elapsed"></span>',
+    `<button type="button" data-presenter="reset-elapsed" title="${escapeHtml(RESET_ELAPSED_LABEL)}" aria-label="${escapeHtml(RESET_ELAPSED_LABEL)}">${LUCIDE_ROTATE_CCW_ICON}</button>`,
+    '</span>',
+    '</header>',
     presenterSlideBox('current', host),
     presenterSlideBox('next', host),
     '<pre class="notes" data-presenter="notes"></pre>',
