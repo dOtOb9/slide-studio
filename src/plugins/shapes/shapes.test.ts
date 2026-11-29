@@ -156,6 +156,7 @@ describe('足した図形（角丸の四角・三角形・星・吹き出し・�
     expect(added.attrs.preserveAspectRatio).toBe('none');
     expect(added.html).toContain('vector-effect="non-scaling-stroke"');
     expect(update(m, { type: 'EditRequested', id: added.id }).editingId).toBeNull();
+    expect(update(m, { type: 'KeyPressed', key: 'Enter', shift: false, mod: false }).editingId).toBeNull();
   });
 
   it.each(ADDED_SHAPES)('%s をリサイズしても大きさだけが変わり、形の指定は残る。1回の Undo で戻る', (shape) => {
