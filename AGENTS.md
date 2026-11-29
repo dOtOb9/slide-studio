@@ -83,9 +83,11 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
 11. ライブラリは「自前で書くと難しく、かつ TEA の流れを壊さないもの」に限る（例: react-moveable は対象要素を自分で書き換える前提で相性が悪く、Step 2 で外した）。
 12. **外から来る値は、型を信じずに入口で形を確かめる**（下記「外から来る値」）。
 13. **ブラウザ版とデスクトップ版の違いは `src/platform/` にだけ書く。** `isTauri()` で分けるのは `platform/index.ts` の1か所（起動時に1回）だけにし、
-    hooks・io・components では分岐しない。`@tauri-apps/api` を import してよいのも `platform/` だけ。デスクトップ側はウィンドウを引数で受け取り（`createDesktopPlatform(appWindow)`）、
+    hooks・io・components では分岐しない。`@tauri-apps/api` を import してよいのも `platform/` だけ（`eslint.config.js` の `no-restricted-imports` が `src/platform/` の外の `@tauri-apps/*` を落とす）。デスクトップ側はウィンドウを引数で受け取り（`createDesktopPlatform(appWindow)`）、
     テストでは偽物のウィンドウで両方の分岐の振る舞いを固める。本物の API が送るコマンドは `@tauri-apps/api/mocks` で確かめる（`platform/index.test.ts`）。
-    Tauri の権限（`src-tauri/capabilities/`）は使うものだけを足し、足したら `platform/index.test.ts` の一覧も直す（一覧と違うとテストが落ちる）。
+    Tauri の権限（`src-tauri/capabilities/`）は、platform が送るコマンドを許すものだけを1つずつ書く（`core:default` のようなまとめた権限は使わない。
+    外部プラグインもアプリと同じ権限で動くため。audit-1 #1）。足したら `platform/index.test.ts` の「権限 → 許すコマンド」の表も直す
+    （capability と表が違う、または platform が表に無いコマンドを送ると、テストが落ちる）。
     Rust 側（`src-tauri/src/`）にはロジックを書かない（テストと TEA の流れを Web 側に保つため）。
 
 ファイル形式の仕様は README.md を参照。
