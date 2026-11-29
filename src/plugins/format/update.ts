@@ -1,5 +1,5 @@
 import { currentSlide, edit, findElement, isBusy, updateElement, type Model, type SlideElement } from '../../plugin-api';
-import { readDeclaration, withDeclaration } from './declarations';
+import { readDeclaration, readLastDeclarationAmong, withDeclaration } from './declarations';
 
 export type TextAlign = 'left' | 'center' | 'right';
 export type ColorTarget = 'text' | 'fill';
@@ -13,10 +13,12 @@ export type FormatMsg =
   | { type: 'format/AlignSet'; align: TextAlign }
   | { type: 'format/ColorSet'; target: ColorTarget; color: HexColor | null };
 
+export type FontSizeAsWritten = string;
 export type ColorAsSixDigitHexWhenOpaque = string;
 
 export interface CurrentFormat {
   fontSize: FontSizePx | null;
+  fontSizeNotInPx: FontSizeAsWritten | null;
   bold: boolean;
   italic: boolean;
   align: TextAlign | null;
@@ -80,12 +82,15 @@ function singleColor(value: string | null): ColorAsSixDigitHexWhenOpaque | null 
 }
 
 function fillColor(style: string): ColorAsSixDigitHexWhenOpaque | null {
-  return singleColor(readDeclaration(style, 'background-color')) ?? singleColor(readDeclaration(style, 'background'));
+  const writtenLastWinsLikeTheRendering = readLastDeclarationAmong(style, ['background', 'background-color']);
+  return singleColor(writtenLastWinsLikeTheRendering);
 }
 
 export function currentFormat(style: string): CurrentFormat {
+  const writtenFontSize = readDeclaration(style, 'font-size');
   return {
-    fontSize: fontSizePx(readDeclaration(style, 'font-size')),
+    fontSize: fontSizePx(writtenFontSize),
+    fontSizeNotInPx: fontSizePx(writtenFontSize) === null ? writtenFontSize : null,
     bold: isBold(readDeclaration(style, 'font-weight')),
     italic: isItalic(readDeclaration(style, 'font-style')),
     align: textAlign(readDeclaration(style, 'text-align')),
@@ -111,8 +116,9 @@ function restyled(style: string, msg: FormatMsg): string | null {
   switch (msg.type) {
     case 'format/FontSizeSet':
       if (!isFontSizeOrClear(msg.px)) return null;
+      if (msg.px === null) return withDeclaration(style, 'font-size', null);
       if (msg.px === fontSizePx(readDeclaration(style, 'font-size'))) return style;
-      return withDeclaration(style, 'font-size', msg.px === null ? null : `${msg.px}px`);
+      return withDeclaration(style, 'font-size', `${msg.px}px`);
     case 'format/Toggled':
       if (msg.style === 'bold') return withDeclaration(style, 'font-weight', isBold(readDeclaration(style, 'font-weight')) ? 'normal' : 'bold');
       if (msg.style === 'italic') return withDeclaration(style, 'font-style', isItalic(readDeclaration(style, 'font-style')) ? 'normal' : 'italic');

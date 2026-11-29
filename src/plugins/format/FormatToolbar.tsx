@@ -1,11 +1,12 @@
 import { ALargeSmall, Ban, Baseline, Bold, Italic, PaintBucket, TextAlignCenter, TextAlignEnd, TextAlignStart, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PluginViewProps } from '../../plugin-api/react';
 import { currentFormat, formatTarget, type ColorTarget, type CurrentFormat, type FormatMsg, type TextAlign } from './update';
 import './style.css';
 
 const FONT_SIZES_PX = [12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 72, 96, 120, 144];
 const FONT_SIZE_NOT_WRITTEN = '';
+const FONT_SIZE_WRITTEN_NOT_IN_PX = 'written-not-in-px';
 
 const PRESET_COLORS: { color: string; name: string }[] = [
   { color: '#1f2933', name: '黒' },
@@ -29,11 +30,48 @@ const COLOR_BUTTONS: { target: ColorTarget; Icon: LucideIcon; label: string; rea
   { target: 'fill', Icon: PaintBucket, label: '塗り', read: (f) => f.fill },
 ];
 
-const NOTHING_SELECTED: CurrentFormat = { fontSize: null, bold: false, italic: false, align: null, color: null, fill: null };
+const NOTHING_SELECTED: CurrentFormat = { fontSize: null, fontSizeNotInPx: null, bold: false, italic: false, align: null, color: null, fill: null };
 
 function sizeOptions(current: number | null): number[] {
   if (current === null || FONT_SIZES_PX.includes(current)) return FONT_SIZES_PX;
   return [...FONT_SIZES_PX, current].sort((a, b) => a - b);
+}
+
+function selectedSizeOption(f: CurrentFormat): string {
+  if (f.fontSize !== null) return String(f.fontSize);
+  return f.fontSizeNotInPx !== null ? FONT_SIZE_WRITTEN_NOT_IN_PX : FONT_SIZE_NOT_WRITTEN;
+}
+
+function keepEscapeThatClosedThePaletteFromDeselecting(e: KeyboardEvent) {
+  e.stopPropagation();
+}
+
+function closeSoItDoesNotReopenWhenEnabledAgain(setOpen: (open: boolean) => void) {
+  setOpen(false);
+}
+
+function useCloseOnPointerDownOutsideOrEscape(
+  ref: RefObject<HTMLElement | null>,
+  shown: boolean,
+  setOpen: (open: boolean) => void,
+) {
+  useEffect(() => {
+    if (!shown) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      keepEscapeThatClosedThePaletteFromDeselecting(e);
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [ref, shown, setOpen]);
 }
 
 function ColorPicker({
@@ -53,16 +91,9 @@ function ColorPicker({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
+  if (disabled && open) closeSoItDoesNotReopenWhenEnabledAgain(setOpen);
   const shown = open && !disabled;
-
-  useEffect(() => {
-    if (!shown) return;
-    const closeWhenPressedOutside = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', closeWhenPressedOutside);
-    return () => document.removeEventListener('pointerdown', closeWhenPressedOutside);
-  }, [shown]);
+  useCloseOnPointerDownOutsideOrEscape(rootRef, shown, setOpen);
 
   const choose = (color: string | null) => {
     send({ type: 'format/ColorSet', target, color });
@@ -84,17 +115,7 @@ function ColorPicker({
         <span className="format-color-bar" style={{ background: current ?? 'transparent' }} />
       </button>
       {shown && (
-        <span
-          className="format-palette"
-          role="group"
-          aria-label={label}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setOpen(false);
-            }
-          }}
-        >
+        <span className="format-palette" role="group" aria-label={label}>
           {PRESET_COLORS.map(({ color, name }) => (
             <button
               key={color}
@@ -132,14 +153,19 @@ export function FormatToolbar({ model, dispatch }: PluginViewProps) {
     <>
       <span className="icon-button select-button format-size" title={sizeLabel} aria-disabled={disabled}>
         <ALargeSmall />
-        <span className="format-size-value">{f.fontSize ?? ''}</span>
+        <span className="format-size-value">{f.fontSize ?? f.fontSizeNotInPx ?? ''}</span>
         <select
-          value={f.fontSize === null ? FONT_SIZE_NOT_WRITTEN : String(f.fontSize)}
+          value={selectedSizeOption(f)}
           disabled={disabled}
           aria-label={sizeLabel}
           onChange={(e) => send({ type: 'format/FontSizeSet', px: e.target.value === FONT_SIZE_NOT_WRITTEN ? null : Number(e.target.value) })}
         >
           <option value={FONT_SIZE_NOT_WRITTEN}>指定しない</option>
+          {f.fontSizeNotInPx !== null && (
+            <option value={FONT_SIZE_WRITTEN_NOT_IN_PX} disabled>
+              {f.fontSizeNotInPx}
+            </option>
+          )}
           {sizeOptions(f.fontSize).map((px) => (
             <option key={px} value={String(px)}>
               {px}

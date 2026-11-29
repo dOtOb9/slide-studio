@@ -44,8 +44,7 @@ function declarationsOf(style: string): Declaration[] {
 }
 
 export function readDeclaration(style: string, property: CssPropertyName): string | null {
-  const matching = declarationsOf(style).filter((d) => d.property === property);
-  return matching.length > 0 ? matching[matching.length - 1].value : null;
+  return readLastDeclarationAmong(style, [property]);
 }
 
 export function withDeclaration(style: string, property: CssPropertyName, value: string | null): string {
@@ -67,4 +66,9 @@ export function withDeclaration(style: string, property: CssPropertyName, value:
   }
   if (!placed && replacement !== null) texts.push(replacement);
   return texts.join('; ');
+}
+
+export function readLastDeclarationAmong(style: string, properties: CssPropertyName[]): string | null {
+  const matching = declarationsOf(style).filter((d) => properties.includes(d.property));
+  return matching.length > 0 ? matching[matching.length - 1].value : null;
 }

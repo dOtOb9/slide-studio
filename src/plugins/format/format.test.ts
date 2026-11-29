@@ -83,6 +83,25 @@ describe('書式を付ける・外す（1回の操作が履歴の1件で、1回�
     expect(readDeclaration(styleOf(m, BLANK_SLIDE, BIG_TEXT), 'font-size')).toBeNull();
   });
 
+  it('px 以外（em など）で書かれた文字の大きさも、null で消せる（audit-1 #3）', () => {
+    const m0 = selecting(SLIDE_WITH_CIRCLE_AND_IMAGE, CIRCLE);
+    const el = m0.deck.slides[SLIDE_WITH_CIRCLE_AND_IMAGE].elements[CIRCLE];
+    const withEm: Model = {
+      ...m0,
+      deck: {
+        ...m0.deck,
+        slides: m0.deck.slides.map((s, i) =>
+          i === SLIDE_WITH_CIRCLE_AND_IMAGE
+            ? { ...s, elements: s.elements.map((e) => (e.id === el.id ? { ...e, style: 'font-size:2em; color:#111111' } : e)) }
+            : s,
+        ),
+      },
+    };
+    const m = send(withEm, { type: 'format/FontSizeSet', px: null });
+    expect(styleOf(m, SLIDE_WITH_CIRCLE_AND_IMAGE, CIRCLE)).toBe('color:#111111');
+    expect(update(m, { type: 'Undo' }).deck).toBe(withEm.deck);
+  });
+
   it('style が空のプレースホルダーにも書け、位置の上書き（rect）は変えない', () => {
     const m0 = selecting(SLIDE_WITH_CIRCLE_AND_IMAGE, BODY_PLACEHOLDER);
     const m = send(m0, { type: 'format/ColorSet', target: 'text', color: '#2f9e44' });
@@ -114,6 +133,7 @@ describe('書式を付ける・外す（1回の操作が履歴の1件で、1回�
     const reopened = parseDeck(serializeDeck(m.deck)).slides[SLIDE_WITH_CIRCLE_AND_IMAGE].elements[BODY_PLACEHOLDER];
     expect(currentFormat(reopened.style)).toEqual({
       fontSize: 32,
+      fontSizeNotInPx: null,
       bold: false,
       italic: true,
       align: 'right',
@@ -215,6 +235,7 @@ describe('currentFormat（今の値を部品に出す。要素の style に書�
   it('書いてある値を読む。色はプリセットと比べられるよう、不透明なら6桁の #rrggbb にそろえる', () => {
     expect(currentFormat('color:#FFF; font-size:96px; font-weight:700; text-align:center; background: rgb(244, 162, 89)')).toEqual({
       fontSize: 96,
+      fontSizeNotInPx: null,
       bold: true,
       italic: false,
       align: 'center',
@@ -229,7 +250,7 @@ describe('currentFormat（今の値を部品に出す。要素の style に書�
   });
 
   it('書いていなければ「指定なし」として読む（テーマやレイアウトから来る値までは読まない。要素の style にしか触れないため）', () => {
-    expect(currentFormat('')).toEqual({ fontSize: null, bold: false, italic: false, align: null, color: null, fill: null });
+    expect(currentFormat('')).toEqual({ fontSize: null, fontSizeNotInPx: null, bold: false, italic: false, align: null, color: null, fill: null });
   });
 
   it('塗りは background-color も読み、グラデーションなど色1つでない background は「指定なし」とする', () => {
@@ -237,8 +258,15 @@ describe('currentFormat（今の値を部品に出す。要素の style に書�
     expect(currentFormat('background:linear-gradient(135deg, #1e3a5f, #2a9d8f)').fill).toBeNull();
   });
 
-  it('px でない大きさは「指定なし」として読む', () => {
+  it('塗りは background と background-color のうち、後に書いた方を読む（描画と同じ。audit-1 #4）', () => {
+    expect(currentFormat('background-color:#ff0000; background:#0000ff').fill).toBe('#0000ff');
+    expect(currentFormat('background:#0000ff; background-color:#ff0000').fill).toBe('#ff0000');
+    expect(currentFormat('background-color:#ff0000; background:linear-gradient(#000, #fff)').fill).toBeNull();
+  });
+
+  it('px でない大きさは px の値としては「指定なし」と読み、書いてあるまま別に読む（部品に出して「指定しない」で消せるように。audit-1 #3）', () => {
     expect(currentFormat('font-size:2em').fontSize).toBeNull();
+    expect(currentFormat('font-size:2em').fontSizeNotInPx).toBe('2em');
   });
 
   it('太字は bold・bolder・600 以上を太字と読み、斜体は italic・oblique を斜体と読む', () => {
