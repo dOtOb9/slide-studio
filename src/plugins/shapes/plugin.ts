@@ -9,7 +9,7 @@ export const shapes: Plugin<ShapesMsg> = {
   name: 'shapes',
   apiVersion: '1.0',
   title: '図形',
-  description: 'テキストボックス・四角・円・矢印を挿入する',
+  description: 'テキストボックス・四角・円・矢印・角丸の四角・三角形・星・吹き出し・直線を挿入する',
   update: updateShapes,
   toolbar: reactView(ShapesToolbar),
 };
