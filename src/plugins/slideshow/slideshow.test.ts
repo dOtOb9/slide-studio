@@ -78,6 +78,33 @@ function commentsInScript(text: string): string[] {
   return [...found];
 }
 
+function rgbaOf(cssColor: string): number[] {
+  const hex = cssColor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const digits = hex[1].length === 3 ? [...hex[1]].map((d) => d + d) : hex[1].match(/../g)!;
+    return [...digits.map((d) => parseInt(d, 16)), 1];
+  }
+  const fn = cssColor.match(/^rgba?\(([^)]*)\)$/i);
+  if (!fn) throw new Error(`色として読めない: ${cssColor}`);
+  const [r, g, b, a = 1] = fn[1].split(',').map(Number);
+  return [r, g, b, a];
+}
+
+const composite = ([r, g, b, a]: number[], under: number[]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+
+function relativeLuminance(rgb: number[]): number {
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: number[], b: number[]): number {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
 describe('登録', () => {
   it('書き出しの形式「発表用 HTML」を登録している', () => {
     expect(exporter().exporter).toMatchObject({ id: 'slideshow', extension: 'html', mimeType: 'text/html' });
@@ -178,6 +205,19 @@ describe('書き出した発表用 HTML', () => {
     expect(html).not.toMatch(/<!--/);
     expect([...doc.querySelectorAll('style')].map((s) => s.textContent).join('')).not.toMatch(/\/\*/);
     expect(doc.querySelector('template')!.innerHTML).not.toMatch(/\/\*|<!--/);
+  });
+
+  it('右上の操作の案内は、白いスライドの上でも黒いスライドの上でも読める（文字と背景のコントラスト比が 4.5 以上）', async () => {
+    const pageCss = parse(await exportHtml()).querySelector('style')!.textContent!;
+    const hintRule = pageCss.match(/\.hint\s*\{([^}]*)\}/)![1];
+    const declared = (property: string) => hintRule.match(new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`))![1].trim();
+    const background = rgbaOf(declared('background'));
+    const text = rgbaOf(declared('color'));
+    expect(text[3]).toBe(1);
+    for (const slideColor of [[255, 255, 255], [0, 0, 0]]) {
+      const hintBackground = composite(background, slideColor);
+      expect(contrastRatio(text.slice(0, 3), hintBackground)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('表示用の JS は構文として正しい', async () => {

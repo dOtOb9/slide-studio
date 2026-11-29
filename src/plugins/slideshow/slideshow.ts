@@ -8,7 +8,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 .slide { transform-origin: 0 0; }
 .notes-overlay { position: fixed; left: 0; right: 0; bottom: 0; max-height: 40%; overflow: auto; margin: 0; padding: 16px 24px; background: rgba(0, 0, 0, .8); color: #fff; font: 22px/1.5 system-ui, sans-serif; white-space: pre-wrap; }
 .notes-overlay[hidden] { display: none; }
-.hint { position: fixed; top: 16px; right: 16px; padding: 8px 12px; border-radius: 6px; background: rgba(255, 255, 255, .14); color: #ddd; font: 14px/1.5 system-ui, sans-serif; pointer-events: none; transition: opacity .6s; }
+.hint { position: fixed; top: 16px; right: 16px; padding: 8px 12px; border-radius: 6px; background: rgba(0, 0, 0, .72); color: #fff; font: 14px/1.5 system-ui, sans-serif; pointer-events: none; transition: opacity .6s; }
 .hint.gone { opacity: 0; }
 `;
 
