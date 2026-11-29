@@ -74,7 +74,6 @@ export function TableToolbar({ model, dispatch }: PluginViewProps) {
       {open && (
         <div
           className="table-picker-panel"
-
           onPointerLeave={() => setPointed(SMALLEST)}
         >
           <div className="table-picker-grid" style={{ gridTemplateColumns: `repeat(${MAX_COLS}, auto)` }}>

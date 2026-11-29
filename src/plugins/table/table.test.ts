@@ -70,7 +70,6 @@ describe('table/Inserted', () => {
     const added = lastElement(insert(m0, 2, 2));
     expect(added.style).toMatch(/border-collapse:\s*collapse/);
     expect(added.style).toMatch(/background:\s*rgb\(255, 255, 255\)/);
-
     expect(added.html).toMatch(/<th style="[^"]*padding/);
     expect(added.html).toMatch(/<td style="[^"]*padding/);
     expect(insert(m0, 2, 2).deck.css).toBe(m0.deck.css);
