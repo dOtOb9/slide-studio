@@ -10,18 +10,33 @@ const capabilityFiles = import.meta.glob<string>('/src-tauri/capabilities/*.json
   eager: true,
 });
 
-const PERMISSIONS_THE_DESKTOP_PLATFORM_USES = [
-  'core:default',
-  'core:window:allow-set-title',
-  'core:window:allow-destroy',
-];
+const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
+  'core:event:allow-listen': 'plugin:event|listen',
+  'core:event:allow-unlisten': 'plugin:event|unlisten',
+  'core:window:allow-set-title': 'plugin:window|set_title',
+  'core:window:allow-destroy': 'plugin:window|destroy',
+};
+
+const COMMAND_THIS_TEST_SENDS_IN_PLACE_OF_THE_RUST_SIDE = 'plugin:event|emit';
+
+type TauriInternalsInvoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>;
+type WindowWithTauriInternals = typeof window & { __TAURI_INTERNALS__: { invoke: TauriInternalsInvoke } };
+
+function recordEveryCommandIncludingEventsTheMockAnswersItself(sentCommands: Set<string>) {
+  const internals = (window as WindowWithTauriInternals).__TAURI_INTERNALS__;
+  const answer = internals.invoke;
+  internals.invoke = (cmd, args, options) => {
+    if (cmd !== COMMAND_THIS_TEST_SENDS_IN_PLACE_OF_THE_RUST_SIDE) sentCommands.add(cmd);
+    return answer(cmd, args, options);
+  };
+}
 
 async function loadPlatformFresh() {
   vi.resetModules();
   return (await import('./index')).platform;
 }
 
-function startTauriMock() {
+function startTauriMock(sentCommands = new Set<string>()) {
   const calls: { cmd: string; args: unknown }[] = [];
   (globalThis as GlobalWithTauriFlag).isTauri = true;
   mockWindows('main');
@@ -31,6 +46,7 @@ function startTauriMock() {
     },
     { shouldMockEvents: true },
   );
+  recordEveryCommandIncludingEventsTheMockAnswersItself(sentCommands);
   return calls;
 }
 
@@ -89,11 +105,25 @@ describe('デスクトップ版が本物の @tauri-apps/api から送るコマ�
   });
 });
 
-describe('デスクトップ版に渡す権限は、使うものだけ（src-tauri/capabilities）', () => {
-  it('capability は1つで、main ウィンドウに、タイトルの変更と閉じる（destroy）だけを core:default に足す', () => {
+describe('デスクトップ版に渡す権限は、platform が送るコマンドの分だけ（src-tauri/capabilities。audit-1 #1）', () => {
+  it('capability は1つで、main ウィンドウに、core:default（パス・画像の読み込み・メニュー・トレイなど）を付けず、listen・unlisten・set_title・destroy だけを許す', () => {
     const capabilities = Object.values(capabilityFiles).map((text) => JSON.parse(text) as { windows: string[]; permissions: string[] });
     expect(capabilities).toHaveLength(1);
     expect(capabilities[0].windows).toEqual(['main']);
-    expect(capabilities[0].permissions).toEqual(PERMISSIONS_THE_DESKTOP_PLATFORM_USES);
+    expect([...capabilities[0].permissions].sort()).toEqual(Object.keys(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
+  });
+
+  it('タイトル・閉じる前の確認・閉じる・確認を外す、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
+    const sentCommands = new Set<string>();
+    startTauriMock(sentCommands);
+    const platform = await loadPlatformFresh();
+    platform.showWindowTitle('deck.html - Slide Studio');
+    const stop = platform.guardCloseWhileUnsaved(() => false);
+    await flushPromises();
+    await emit('tauri://close-requested');
+    await flushPromises();
+    stop();
+    await flushPromises();
+    expect([...sentCommands].sort()).toEqual(Object.values(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
   });
 });
