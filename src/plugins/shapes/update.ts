@@ -12,17 +12,30 @@ function filledDiv(shape: ShapeKind, outline: string, w: number, h: number): Tem
   return { tag: 'div', attrs: { 'data-shape': shape }, style: `${FILL}; ${outline}`, html: '', w, h };
 }
 
-function polygonInPercentOfSize(points: [number, number][]): string {
-  return `clip-path:polygon(${points.map(([x, y]) => `${x}% ${y}%`).join(', ')})`;
+type CssPoint = [x: string, y: string];
+
+const percent = (value: number) => `${value}%`;
+
+function percentPoints(points: [number, number][]): CssPoint[] {
+  return points.map(([x, y]) => [percent(x), percent(y)]);
 }
 
-const TRIANGLE_POINTS: [number, number][] = [
+function clipPathPolygon(points: CssPoint[]): string {
+  return `clip-path:polygon(${points.map(([x, y]) => `${x} ${y}`).join(', ')})`;
+}
+
+const TEXT_IN_ONE_CENTERED_COLUMN_BECAUSE_CLIP_PATH_ALSO_CUTS_TEXT =
+  'display:grid; justify-content:center; text-align:center';
+
+const TRIANGLE_POINTS = percentPoints([
   [50, 0],
   [100, 100],
   [0, 100],
-];
+]);
+const TRIANGLE_TEXT_ABOVE_BASE_PX = 24;
+const TRIANGLE_TEXT = `grid-template-columns:50%; align-content:end; padding-bottom:${TRIANGLE_TEXT_ABOVE_BASE_PX}px`;
 
-const FIVE_POINTED_STAR_POINTS: [number, number][] = [
+const FIVE_POINTED_STAR_POINTS = percentPoints([
   [50, 0],
   [61, 35],
   [98, 35],
@@ -33,18 +46,25 @@ const FIVE_POINTED_STAR_POINTS: [number, number][] = [
   [32, 57],
   [2, 35],
   [39, 35],
-];
+]);
+const STAR_TEXT = 'grid-template-columns:36%; align-content:center';
 
-const CALLOUT_BODY_BOTTOM = 75;
-const CALLOUT_POINTS: [number, number][] = [
-  [0, 0],
-  [100, 0],
-  [100, CALLOUT_BODY_BOTTOM],
-  [45, CALLOUT_BODY_BOTTOM],
-  [20, 100],
-  [25, CALLOUT_BODY_BOTTOM],
-  [0, CALLOUT_BODY_BOTTOM],
+const CALLOUT_TAIL_HEIGHT_PX = 80;
+const CALLOUT_BODY_BOTTOM = `calc(100% - ${CALLOUT_TAIL_HEIGHT_PX}px)`;
+const CALLOUT_POINTS: CssPoint[] = [
+  ['0%', '0%'],
+  ['100%', '0%'],
+  ['100%', CALLOUT_BODY_BOTTOM],
+  ['45%', CALLOUT_BODY_BOTTOM],
+  ['20%', '100%'],
+  ['25%', CALLOUT_BODY_BOTTOM],
+  ['0%', CALLOUT_BODY_BOTTOM],
 ];
+const CALLOUT_TEXT_ABOVE_TAIL = `grid-template-columns:84%; align-content:center; padding-bottom:${CALLOUT_TAIL_HEIGHT_PX}px`;
+
+function polygonWithTextInside(points: CssPoint[], textPlacement: string): string {
+  return `${clipPathPolygon(points)}; ${TEXT_IN_ONE_CENTERED_COLUMN_BECAUSE_CLIP_PATH_ALSO_CUTS_TEXT}; ${textPlacement}`;
+}
 
 const TEMPLATES: Record<ShapeKind, Template> = {
   text: { tag: 'div', attrs: {}, style: 'font-size:40px', html: 'テキスト', w: 600, h: 80 },
@@ -59,9 +79,9 @@ const TEMPLATES: Record<ShapeKind, Template> = {
     h: 80,
   },
   roundrect: filledDiv('roundrect', 'border-radius:40px', 400, 300),
-  triangle: filledDiv('triangle', polygonInPercentOfSize(TRIANGLE_POINTS), 360, 300),
-  star: filledDiv('star', polygonInPercentOfSize(FIVE_POINTED_STAR_POINTS), 320, 320),
-  callout: filledDiv('callout', polygonInPercentOfSize(CALLOUT_POINTS), 480, 320),
+  triangle: filledDiv('triangle', polygonWithTextInside(TRIANGLE_POINTS, TRIANGLE_TEXT), 360, 300),
+  star: filledDiv('star', polygonWithTextInside(FIVE_POINTED_STAR_POINTS, STAR_TEXT), 320, 320),
+  callout: filledDiv('callout', polygonWithTextInside(CALLOUT_POINTS, CALLOUT_TEXT_ABOVE_TAIL), 480, 320),
   line: {
     tag: 'svg',
     attrs: { 'data-shape': 'line', viewBox: '0 0 100 20', preserveAspectRatio: 'none' },

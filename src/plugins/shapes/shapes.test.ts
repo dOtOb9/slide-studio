@@ -52,7 +52,18 @@ describe('shapes/Inserted', () => {
 const ADDED_SHAPES = ['roundrect', 'triangle', 'star', 'callout', 'line'] as const;
 const DIV_SHAPES_WITH_OUTLINE_IN_STYLE = ['roundrect', 'triangle', 'star', 'callout'] as const;
 const POLYGON_SHAPES = ['triangle', 'star', 'callout'] as const;
-const PROPERTIES_THAT_MAKE_THE_OUTLINE = ['background-color', 'border-radius', 'clip-path'];
+const POLYGON_SHAPES_SCALING_WITH_SIZE = ['triangle', 'star'] as const;
+const PROPERTIES_THAT_MAKE_THE_SHAPE = [
+  'background-color',
+  'border-radius',
+  'clip-path',
+  'display',
+  'grid-template-columns',
+  'justify-content',
+  'align-content',
+  'text-align',
+  'padding',
+];
 const SE_HANDLE = { hx: 1, hy: 1 } as const;
 
 type Model = ReturnType<typeof setup>;
@@ -66,6 +77,13 @@ function cssProperty(style: string, property: string): string {
   const probe = document.createElement('div').style;
   probe.cssText = style;
   return probe.getPropertyValue(property);
+}
+
+function polygonCoordinates(clipPath: string): string[] {
+  return clipPath
+    .slice('polygon('.length, -1)
+    .split(/,(?![^(]*\))/)
+    .flatMap((point) => point.trim().match(/calc\([^)]*\)|\S+/g) ?? []);
 }
 
 function resizedFromBottomRight(m: Model, id: string, dx: number, dy: number): Model {
@@ -99,11 +117,37 @@ describe('足した図形（角丸の四角・三角形・星・吹き出し・�
     expect(update(m, { type: 'EditRequested', id: added.id }).editingId).toBe(added.id);
   });
 
-  it.each(POLYGON_SHAPES)('%s の輪郭の頂点は大きさに対する % で書くので、リサイズしても形の比が崩れない', (shape) => {
+  it.each(POLYGON_SHAPES_SCALING_WITH_SIZE)('%s の輪郭の頂点は大きさに対する % で書くので、リサイズしても形の比が崩れない', (shape) => {
     const clipPath = cssProperty(inserted(shape).added.style, 'clip-path');
     expect(clipPath).toMatch(/^polygon\(.+\)$/);
-    const coordinates = clipPath.slice('polygon('.length, -1).split(',').flatMap((point) => point.trim().split(/\s+/));
-    expect(coordinates.every((v) => v === '0' || v.endsWith('%'))).toBe(true);
+    expect(polygonCoordinates(clipPath).every((v) => v === '0' || v.endsWith('%'))).toBe(true);
+  });
+
+  it('吹き出しの尻尾の高さは px で決め、その分を下の余白にして、文字が尻尾にかからない', () => {
+    const style = inserted('callout').added.style;
+    const tailHeights = new Set(
+      polygonCoordinates(cssProperty(style, 'clip-path'))
+        .map((v) => /^calc\(100% - (\d+px)\)$/.exec(v)?.[1])
+        .filter(Boolean),
+    );
+    expect([...tailHeights]).toEqual([cssProperty(style, 'padding-bottom')]);
+    expect(polygonCoordinates(cssProperty(style, 'clip-path')).every((v) => v === '0' || v.endsWith('%') || v.startsWith('calc('))).toBe(true);
+  });
+
+  it.each(POLYGON_SHAPES)('%s は clip-path が中身の文字も切るので、入れた文字を図形の幅に対する % の1列に並べ、内側の中央に寄せる', (shape) => {
+    const style = inserted(shape).added.style;
+    expect(cssProperty(style, 'display')).toBe('grid');
+    expect(cssProperty(style, 'grid-template-columns')).toMatch(/^\d+%$/);
+    expect(cssProperty(style, 'justify-content')).toBe('center');
+    expect(cssProperty(style, 'text-align')).toBe('center');
+    expect(cssProperty(style, 'align-content')).not.toBe('');
+  });
+
+  it.each(POLYGON_SHAPES)('%s の余白は % で書かない（% は図形でなくスライドの幅に対する割合になり、測った大きさが広がるため）', (shape) => {
+    const style = inserted(shape).added.style;
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(cssProperty(style, `padding-${side}`)).not.toContain('%');
+    }
   });
 
   it('直線は矢印と同じ SVG で、伸ばしても線の太さが変わらず、テキスト編集には入れない', () => {
@@ -137,7 +181,7 @@ describe('足した図形（角丸の四角・三角形・星・吹き出し・�
       rect: added.rect,
       html: added.html,
     });
-    for (const property of PROPERTIES_THAT_MAKE_THE_OUTLINE) {
+    for (const property of PROPERTIES_THAT_MAKE_THE_SHAPE) {
       expect(cssProperty(reopened.style, property)).toBe(cssProperty(added.style, property));
     }
   });
