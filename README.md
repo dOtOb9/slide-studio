@@ -191,7 +191,9 @@ export default function myPlugin(api) {   // api: アプリの API（plugin-api 
 | `edit(model, deck)` | Deck を変える（元に戻すの履歴に1件積む） |
 | `withNewIds(model, fn)` | 新しい要素の id を作る（返り値の `nextId` を Model に入れる） |
 | `currentSlide` / `findElement` / `isBusy` | 表示中のスライド、表示中のスライドの要素、ドラッグ・編集中か |
-| `insertElement` / `updateElement` / `deleteElement` / `setNotes` | Deck の編集（新しい Deck を返す） |
+| `insertElement` / `updateElement` / `deleteElement` / `setNotes` | Deck の編集（新しい Deck を返す）。何も変わらなければ元の Deck をそのまま返す |
+| `updateElement(deck, slideId, elementId, { rect?, html?, style? })` | 要素の位置と大きさ（`rect`。整数の px に丸める）・中身の HTML・位置以外のインラインスタイル（`style`。1.6 から）を変える。`style` は渡した文字列で置き換え、文字列でなければ無視する。`left` `top` `width` `height` の宣言は捨てる（位置は `rect` が持つ。描画で `rect` より後ろに書かれて勝ってしまうため）。ほかの宣言や CSS として正しいかは確かめない |
+| `moveElement(deck, slideId, elementId, toIndexAfterRemoval)` | 要素の重なり順を変える。`elements` の並びが重なり順で、後ろほど手前に描かれる。位置は要素を取り除いた後の並びで数える（最前面は `elements.length - 1`、最背面は `0`）。同じ位置・範囲外・整数でない位置・無い要素なら何もしない（端に丸めない）。1.6 から |
 | `getPluginState` / `setPluginState` | プラグイン自身の状態（`model.plugins[名前]`。保存せず、元に戻すの対象外） |
 | `imagePathOf(blob)` | 画像の Blob から置き場所のパス `images/<SHA-256>.<拡張子>` を作る（非同期。対応しない型なら `null`）。1.2 から |
 | `sha256Hex(blob)` / `imagePath(hash, mimeType)` / `isImagePath(src)` | 上の部品: 中身のハッシュ（非同期）、ハッシュと型からパス、管理対象の画像パスか。1.2 から |
@@ -287,6 +289,7 @@ export default function myPlugin(api) {   // api: アプリの API（plugin-api 
 | 1.3 | 受け取った画像のファイルを確かめる `checkImageFile` / `extensionOf`（画像の挿入のプラグインが、土台と同じ上限・同じ対応形式で断れるように） |
 | 1.4 | 部品の ctx に `slideArea()`（スライドの表示領域の要素。プラグインが土台の内部のクラス名に頼らずにドロップ先を決められるように） |
 | 1.5 | Plugin の `exporters`（書き出しの形式。土台がボタンを出して保存先を選ばせる）と、書き出しに使う `renderSlideHtml` / `baseCss` / `dataUriSrc` |
+| 1.6 | `updateElement` の `style`（要素の見た目を変える）と、重なり順を変える `moveElement`（書式・整列のプラグインが土台を触らずに作れるように） |
 
 型の一覧は [src/plugin-api/index.ts](src/plugin-api/index.ts)。
 

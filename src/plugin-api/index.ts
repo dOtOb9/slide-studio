@@ -10,13 +10,13 @@ import {
 import type { Model } from '../app/model';
 import type { KeyInput, Msg, PluginMsg } from '../app/msg';
 import { dataUriSrc, imagePathOf, sha256Hex } from '../io/images';
-import { deleteElement, insertElement, setNotes, updateElement } from '../model/commands';
+import { deleteElement, insertElement, moveElement, setNotes, updateElement } from '../model/commands';
 import { checkImageFile, extensionOf, imagePath, isImagePath } from '../model/images';
 import { baseCss, renderSlideHtml } from '../model/render';
 import type { ResolveSrc } from '../model/serialize';
 import type { Deck } from '../model/types';
 
-export const API_VERSION = '1.5';
+export const API_VERSION = '1.6';
 
 export type { KeyInput, Model, Msg, PluginMsg, ResolveSrc };
 export type { Deck, Layout, Placeholder, Rect, Slide, SlideElement } from '../model/types';
@@ -80,6 +80,7 @@ export {
   insertElement,
   isBusy,
   isImagePath,
+  moveElement,
   renderSlideHtml,
   setNotes,
   setPluginState,
@@ -100,6 +101,7 @@ export const api = {
   insertElement,
   updateElement,
   deleteElement,
+  moveElement,
   setNotes,
   imagePathOf,
   sha256Hex,

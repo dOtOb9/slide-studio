@@ -1,8 +1,10 @@
-import type { Deck, Rect, Slide, SlideElement } from './types';
+import { GEOMETRY } from './parse';
+import type { Deck, InlineStyleWithoutPosition, Rect, Slide, SlideElement } from './types';
 
 export interface ElementPatch {
   rect?: Partial<Rect>;
   html?: string;
+  style?: InlineStyleWithoutPosition;
 }
 
 function mapSlide(deck: Deck, slideId: string, fn: (slide: Slide) => Slide): Deck {
@@ -28,6 +30,48 @@ function sameRect(a: Partial<Rect>, b: Partial<Rect>): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 }
 
+const POSITION_PROPERTIES_OWNED_BY_RECT = new Set(Object.values(GEOMETRY));
+
+function splitDeclarationsOutsideQuotesAndParens(style: string): string[] {
+  const declarations: string[] = [];
+  let current = '';
+  let quote: string | null = null;
+  let escaped = false;
+  let parenDepth = 0;
+  for (const ch of style) {
+    if (escaped) escaped = false;
+    else if (ch === '\\') escaped = true;
+    else if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === ';' && parenDepth === 0) {
+      declarations.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  declarations.push(current);
+  return declarations;
+}
+
+function declaresPositionOwnedByRect(declaration: string): boolean {
+  const property = declaration.split(':')[0].trim().toLowerCase();
+  return POSITION_PROPERTIES_OWNED_BY_RECT.has(property);
+}
+
+function withoutPositionDeclarations(style: string): InlineStyleWithoutPosition {
+  const declarations = splitDeclarationsOutsideQuotesAndParens(style);
+  const kept = declarations.filter((d) => !declaresPositionOwnedByRect(d));
+  return kept.length === declarations.length ? style : kept.join(';').trim();
+}
+
+function styleFromPatch(patchStyle: unknown, current: InlineStyleWithoutPosition): InlineStyleWithoutPosition {
+  return typeof patchStyle === 'string' ? withoutPositionDeclarations(patchStyle) : current;
+}
+
 export function updateElement(deck: Deck, slideId: string, elementId: string, patch: ElementPatch): Deck {
   return mapSlide(deck, slideId, (slide) => {
     let changed = false;
@@ -35,10 +79,11 @@ export function updateElement(deck: Deck, slideId: string, elementId: string, pa
       if (el.id !== elementId) return el;
       const rect = patch.rect ? { ...el.rect, ...toWholePxDroppingNonFinite(patch.rect) } : el.rect;
       const html = patch.html ?? el.html;
-      const unchangedAfterRounding = sameRect(rect, el.rect) && html === el.html;
-      if (unchangedAfterRounding) return el;
+      const style = styleFromPatch(patch.style, el.style);
+      const unchangedAfterRoundingAndDroppingPosition = sameRect(rect, el.rect) && html === el.html && style === el.style;
+      if (unchangedAfterRoundingAndDroppingPosition) return el;
       changed = true;
-      return { ...el, rect, html };
+      return { ...el, rect, html, style };
     });
     return changed ? { ...slide, elements } : slide;
   });
@@ -92,6 +137,20 @@ export function moveSlide(deck: Deck, from: number, toIndexAfterRemoval: number)
   const [moved] = slides.splice(from, 1);
   slides.splice(toIndexAfterRemoval, 0, moved);
   return { ...deck, slides };
+}
+
+export function moveElement(deck: Deck, slideId: string, elementId: string, toIndexAfterRemoval: number): Deck {
+  return mapSlide(deck, slideId, (slide) => {
+    const n = slide.elements.length;
+    const from = slide.elements.findIndex((el) => el.id === elementId);
+    const outOfRangeOrSame =
+      from < 0 || !Number.isInteger(toIndexAfterRemoval) || toIndexAfterRemoval < 0 || toIndexAfterRemoval >= n || from === toIndexAfterRemoval;
+    if (outOfRangeOrSame) return slide;
+    const elements = [...slide.elements];
+    const [moved] = elements.splice(from, 1);
+    elements.splice(toIndexAfterRemoval, 0, moved);
+    return { ...slide, elements };
+  });
 }
 
 export function setNotes(deck: Deck, slideId: string, notes: string): Deck {
