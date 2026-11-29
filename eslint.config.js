@@ -24,7 +24,7 @@ const browserScriptsEmbeddedAsRawTextIntoExportedFiles = {
 }
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'src-tauri/target', 'src-tauri/gen'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
