@@ -6,6 +6,7 @@ import { shapes } from './shapes/plugin';
 import { slideshow } from './slideshow/plugin';
 import { arrange } from './arrange/plugin';
 import { table } from './table/plugin';
+import { format } from './format/plugin';
 
 export const builtinPlugins: Plugin[] = [
   shapes,
@@ -13,6 +14,7 @@ export const builtinPlugins: Plugin[] = [
   slideshow,
   arrange,
   table,
+  format,
 ];
 
 export function registerBuiltinPlugins() {

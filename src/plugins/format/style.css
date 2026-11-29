@@ -1,0 +1,34 @@
+.format-size { padding: 0 8px 0 6px; }
+.format-size-value { min-width: 2ch; font-size: 12px; font-variant-numeric: tabular-nums; }
+.format-size[aria-disabled="true"] { opacity: .35; background: transparent; color: var(--fg-muted); }
+.format-size[aria-disabled="true"] select { cursor: default; }
+
+.format-color { position: relative; display: inline-flex; }
+.format-color-button { flex-direction: column; gap: 1px; }
+.format-color-button svg { width: 16px; height: 16px; }
+.format-color-bar { width: 16px; height: 4px; border-radius: 2px; }
+
+.format-palette {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--bg-sunken);
+  box-shadow: var(--shadow-float);
+}
+
+.format-swatch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.format-swatch[aria-pressed="true"], .format-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
