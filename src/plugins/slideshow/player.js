@@ -12,10 +12,21 @@
   let current = 0;
   let presenter = null;
 
+  function slideNodesWithImagesFromTable(ownerDocument, slide) {
+    const inertUntilAttached = ownerDocument.createElement('template');
+    inertUntilAttached.innerHTML = slideCss + slide.html;
+    inertUntilAttached.content.querySelectorAll('img[src]').forEach((img) => {
+      const key = img.getAttribute('src');
+      if (Object.prototype.hasOwnProperty.call(data.images, key)) img.setAttribute('src', data.images[key]);
+    });
+    return inertUntilAttached.content;
+  }
+
   function drawSlide(host, index) {
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     const slide = data.slides[index];
-    root.innerHTML = slide ? slideCss + slide.html : '';
+    if (slide) root.replaceChildren(slideNodesWithImagesFromTable(host.ownerDocument, slide));
+    else root.replaceChildren();
   }
 
   function fitInto(box) {

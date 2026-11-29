@@ -42,10 +42,28 @@ interface SlideshowData {
   width: number;
   height: number;
   css: string;
+  images: Record<string, string>;
   slides: { html: string; notes: string }[];
 }
 
 const dataOf = (doc: Document): SlideshowData => JSON.parse(doc.querySelector('script[type="application/json"]')!.textContent!);
+
+const slidesHtmlWithImagesFromTable = (data: SlideshowData): string[] =>
+  data.slides.map((s) =>
+    Object.entries(data.images).reduce((html, [key, uri]) => html.split(`src="${key}"`).join(`src="${uri}"`), s.html),
+  );
+
+const occurrences = (text: string, part: string) => text.split(part).length - 1;
+
+const bigPng = new Blob([new Uint8Array(30_000).map((_, i) => i % 251)], { type: 'image/png' });
+
+const deckUsingPngOn = (slideCount: number): Deck =>
+  parseDeck(
+    `<body>${Array.from(
+      { length: slideCount },
+      () => `<section data-layout="blank"><img data-el src="${PNG}" style="left:10px; top:20px; width:300px; height:200px"></section>`,
+    ).join('')}</body>`,
+  );
 const playerScriptOf = (doc: Document) => doc.querySelector('script:not([type])')!.textContent!;
 
 function commentsInScript(text: string): string[] {
@@ -89,7 +107,7 @@ describe('書き出した発表用 HTML', () => {
 
   it('images/ の画像を data URI で埋め込み、images/ のパスは残さない', async () => {
     const html = await exportHtml();
-    const slide = parse(dataOf(parse(html)).slides[IMAGE_SLIDE_AFTER_FOUR_SAMPLE_SLIDES].html);
+    const slide = parse(slidesHtmlWithImagesFromTable(dataOf(parse(html)))[IMAGE_SLIDE_AFTER_FOUR_SAMPLE_SLIDES]);
     const srcs = [...slide.querySelectorAll('img')].map((img) => img.getAttribute('src'));
     expect(srcs).toEqual([`data:image/png;base64,${btoa(String.fromCharCode(137, 80, 78, 71, 1, 2, 3))}`, expect.stringMatching(/^data:image\/svg\+xml;base64,/)]);
     expect(html).not.toContain('images/');
@@ -108,8 +126,37 @@ describe('書き出した発表用 HTML', () => {
     const deck = deckWithImages();
     const data = dataOf(parse(await exportHtml(deck)));
     const resolve = await dataUriSrc(images);
-    expect(data.slides.map((s) => s.html)).toEqual(deck.slides.map((s) => renderSlideHtml(deck, s, resolve)));
+    expect(slidesHtmlWithImagesFromTable(data)).toEqual(deck.slides.map((s) => renderSlideHtml(deck, s, resolve)));
     expect(data.css).toContain(deck.css);
+  });
+
+  it('同じ画像を複数のスライドで使っても、data URI は1回だけ入り、各スライドは画像の表から参照する', async () => {
+    const pngUri = (await dataUriSrc({ [PNG]: bigPng }))(PNG);
+    const text = await (await runExporter(exporter(), { deck: deckUsingPngOn(3), images: { [PNG]: bigPng }, fileName: 't.html' })).text();
+    expect(occurrences(text, pngUri)).toBe(1);
+    const data = dataOf(parse(text));
+    expect(Object.values(data.images)).toEqual([pngUri]);
+    expect(slidesHtmlWithImagesFromTable(data).map((s) => occurrences(s, pngUri))).toEqual([1, 1, 1]);
+  });
+
+  it('同じ画像を使うスライドが増えても、ファイルは画像の大きさほどは大きくならない', async () => {
+    const exportUsing = async (slideCount: number) =>
+      (await runExporter(exporter(), { deck: deckUsingPngOn(slideCount), images: { [PNG]: bigPng }, fileName: 't.html' })).size;
+    const pngUriLength = (await dataUriSrc({ [PNG]: bigPng }))(PNG).length;
+    const growthForTwoMoreSlides = (await exportUsing(3)) - (await exportUsing(1));
+    expect(growthForTwoMoreSlides).toBeLessThan(pngUriLength / 10);
+  });
+
+  it('画像の表の鍵は data: で始まる（表示用の JS が差し替える前でも、外のファイルを読みに行かない）', async () => {
+    const data = dataOf(parse(await exportHtml()));
+    expect(Object.keys(data.images).length).toBe(2);
+    for (const key of Object.keys(data.images)) expect(key).toMatch(/^data:/);
+  });
+
+  it('読み込めていない画像は、表に入れずパスのまま残す（書き出す前に続けるかを聞いているため）', async () => {
+    const data = dataOf(parse(await (await runExporter(exporter(), { deck: deckUsingPngOn(1), images: {}, fileName: 't.html' })).text()));
+    expect(data.images).toEqual({});
+    expect(data.slides[0].html).toContain(`src="${PNG}"`);
   });
 
   it('ノートやスライドに </script> があっても、データの script が途中で閉じない', async () => {
@@ -162,8 +209,13 @@ interface Player {
   shownSlideTitle(): string | undefined;
 }
 
-async function play({ popupBlocked = false, screen = { width: 960, height: 800 } } = {}): Promise<Player> {
-  const html = await exportHtml();
+async function play({
+  popupBlocked = false,
+  screen = { width: 960, height: 800 },
+  deck = deckWithImages(),
+  imagesOfDeck = images as Record<string, Blob>,
+} = {}): Promise<Player> {
+  const html = await (await runExporter(exporter(), { deck, images: imagesOfDeck, fileName: 'talk.html' })).text();
   const popup = popupBlocked ? null : new JSDOM('<!doctype html><html><head></head><body></body></html>').window;
   if (popup) openedWindows.push(popup);
   const openedWindowNames: string[] = [];
@@ -311,6 +363,21 @@ describe('発表用 HTML の表示（JS）', () => {
     expect(overlay.textContent).toBe('発表者ノートは <aside data-notes> に書く。スライドには表示されない。');
     p.key('n');
     expect(overlay.hidden).toBe(true);
+  });
+
+  it('同じ画像を使うどのスライドにも、画像の表の data URI を src にして描く（元の画面と発表者の画面）', async () => {
+    const pngUri = (await dataUriSrc({ [PNG]: bigPng }))(PNG);
+    const p = await play({ deck: deckUsingPngOn(2), imagesOfDeck: { [PNG]: bigPng } });
+    const srcIn = (host: Element) => host.shadowRoot!.querySelector('img')?.getAttribute('src');
+    const main = p.window.document.querySelector('.screen .slide')!;
+    expect(srcIn(main)).toBe(pngUri);
+    p.key('p');
+    const presenterSlide = (part: string) => p.popup!.document.querySelector(`[data-presenter="${part}"] .slide`)!;
+    expect(srcIn(presenterSlide('current'))).toBe(pngUri);
+    expect(srcIn(presenterSlide('next'))).toBe(pngUri);
+    p.key('ArrowRight');
+    expect(srcIn(main)).toBe(pngUri);
+    expect(srcIn(presenterSlide('current'))).toBe(pngUri);
   });
 
   it('Ctrl などを押しながらのキーは横取りしない（ブラウザの操作を邪魔しない）', async () => {

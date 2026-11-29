@@ -1,4 +1,4 @@
-import { baseCss, dataUriSrc, renderSlideHtml, type ExportInput } from '../../plugin-api';
+import { baseCss, dataUriSrc, renderSlideHtml, type ExportInput, type ResolveSrc } from '../../plugin-api';
 import playerScript from './player.js?raw';
 
 const PAGE_CSS = `
@@ -42,15 +42,40 @@ function titleFrom(fileName: string): string {
   return (dot > 0 ? fileName.slice(0, dot) : fileName) || 'slideshow';
 }
 
+type ImageKeyStartingWithDataSoUnswappedSrcNeverLoadsAFile = string;
+type DataUri = string;
+
+const IMAGE_KEY_PREFIX = 'data:,slideshow-image-';
+
+function imageTableSharedBySlides(resolveDataUri: ResolveSrc) {
+  const keyOfPath = new Map<string, ImageKeyStartingWithDataSoUnswappedSrcNeverLoadsAFile>();
+  const dataUriOfKey: Record<ImageKeyStartingWithDataSoUnswappedSrcNeverLoadsAFile, DataUri> = {};
+  const resolveToKey: ResolveSrc = (path) => {
+    const uri = resolveDataUri(path);
+    const missingImageLeftAsPath = !uri.startsWith('data:');
+    if (missingImageLeftAsPath) return uri;
+    let key = keyOfPath.get(path);
+    if (key === undefined) {
+      key = IMAGE_KEY_PREFIX + keyOfPath.size;
+      keyOfPath.set(path, key);
+      dataUriOfKey[key] = uri;
+    }
+    return key;
+  };
+  return { resolveToKey, dataUriOfKey };
+}
+
 export async function slideshowHtml({ deck, images, fileName }: ExportInput): Promise<string> {
-  const resolveSrc = await dataUriSrc(images);
+  const { resolveToKey, dataUriOfKey } = imageTableSharedBySlides(await dataUriSrc(images));
   const title = titleFrom(fileName);
+  const slides = deck.slides.map((slide) => ({ html: renderSlideHtml(deck, slide, resolveToKey), notes: slide.notes }));
   const data = {
     title,
     width: deck.width,
     height: deck.height,
     css: `${baseCss(deck)}\n${deck.css}`,
-    slides: deck.slides.map((slide) => ({ html: renderSlideHtml(deck, slide, resolveSrc), notes: slide.notes })),
+    images: dataUriOfKey,
+    slides,
   };
   const host = slideHost(deck.width, deck.height);
   return [
