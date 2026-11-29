@@ -10,6 +10,31 @@ npm run dev     # http://localhost:5173
 npx vitest      # テスト
 ```
 
+### デスクトップ版（Windows）
+
+同じコードを [Tauri](https://tauri.app/) v2 で包み、Windows のアプリとして動かす。Web 版の起動・ビルドはそのまま使える。
+
+前提（一度だけ入れる）:
+
+| 入れるもの | 確かめ方 |
+|---|---|
+| Rust（stable、`x86_64-pc-windows-msvc`。[rustup](https://rustup.rs/) で入れる） | `rustc --version` |
+| Visual Studio Build Tools（「C++ によるデスクトップ開発」。MSVC と Windows SDK） | Rust のビルドが通る |
+| WebView2 ランタイム（Windows 10 / 11 には入っている） | 「アプリと機能」に Microsoft Edge WebView2 Runtime がある |
+
+```
+npm install
+npm run tauri dev     # 開発用のウィンドウで開く（Vite の dev サーバーを起動してつなぐ。Rust の変更も自動でビルドし直す）
+npm run tauri build   # リリース版とインストーラーを作る（署名はしない）
+```
+
+- `npm run tauri dev` は 5173 番のポートを使う（ウィンドウがこの番号を待つため、使われていれば止まる。先に動いている `npm run dev` などを止める）。
+  Web 版の `npm run dev` は今までどおり、5173 が使われていれば次の番号で起動する。
+- 初回は Rust の依存を取ってくるので数分かかる（2回目からは変更した分だけ）。`npm run tauri build` の初回は、インストーラーを作る道具（NSIS・WiX）も取ってくる。
+- できるもの（`src-tauri/target/release/`）: `slide-studio.exe`（そのまま動く）、`bundle/nsis/slide-studio_<版>_x64-setup.exe`（インストーラー）、`bundle/msi/slide-studio_<版>_x64_en-US.msi`。
+- デスクトップ版だけの動き（`src/platform/`）: ウィンドウのタイトルに未保存の印（●）とファイル名を出す。保存していない変更があるとき、ウィンドウを閉じる前に確かめる（キャンセルで閉じない）。
+- ファイルを開く・保存する・images/ の読み書きは、今は Web 版と同じ（Edge と同じ File System Access API。ピッカーと許可の画面の文言は英語のまま）。
+
 ## ファイル形式（deck.html）
 
 | 書き方 | 意味 |
@@ -80,6 +105,10 @@ src/
     images.ts            画像のハッシュ・表示用の Blob URL・埋め込み用の data URI
     commands.ts          開く・保存の手順（終わったら Msg を送る）
     plugins.ts           外部プラグインの読み込み（ファイル・URL から import()）
+  platform/       ← ブラウザ版とデスクトップ版（Tauri）で違うところだけ（起動時に1回選ぶ）
+    index.ts             isTauri() で browser / desktop のどちらかを選んで platform として渡す
+    browser.ts           document.title と beforeunload（今までどおり）
+    desktop.ts           それに加えて、ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）
   hooks/          ← DOM の出来事を Msg に変える
     useKeyboard.ts       キー入力
     useUnsavedGuard.ts   未保存の表示と、閉じるときの確認
@@ -100,6 +129,10 @@ src/
     SlideView.tsx      スライドを Shadow DOM 内に縮小表示
   App.tsx         ← 画面全体の配置
 examples/         ← 外部プラグインの例（sticky-note: 付箋）
+src-tauri/        ← デスクトップ版（Tauri v2）の Rust 側と設定
+  tauri.conf.json      ウィンドウ・ビルドの設定（dev は http://localhost:5173、build は dist/）
+  capabilities/        Web 側から呼べる Tauri の機能（権限）。使うものだけを足す
+  src/                 起動するだけの Rust（ロジックは書かない）
 ```
 
 データの流れ（Elm の TEA と同じ）: 操作 → **Msg** → **update** → **Model** → 画面

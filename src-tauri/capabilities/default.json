@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "main ウィンドウで src/platform が送るコマンドだけを許す（閉じる要求を聞く listen・unlisten、タイトルの set_title、確認のあとで閉じる destroy）",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-set-title",
+    "core:window:allow-destroy"
+  ]
+}

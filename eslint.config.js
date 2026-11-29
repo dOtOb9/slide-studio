@@ -23,8 +23,26 @@ const browserScriptsEmbeddedAsRawTextIntoExportedFiles = {
   },
 }
 
+const tauriApiOnlyInsidePlatformLayerSoIsTauriIsDecidedInOnePlace = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: ['src/platform/**'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: ['@tauri-apps/*'],
+            message: 'Tauri の API は src/platform/ からだけ使う（AGENTS.md「アーキテクチャの約束」13）。要るものは platform に足して、そこから呼ぶ',
+          },
+        ],
+      },
+    ],
+  },
+}
+
 export default tseslint.config(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'src-tauri/target', 'src-tauri/gen'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -46,4 +64,5 @@ export default tseslint.config(
   },
   nodeToolsForCiWrittenAsMjsNotTypeScript,
   browserScriptsEmbeddedAsRawTextIntoExportedFiles,
+  tauriApiOnlyInsidePlatformLayerSoIsTauriIsDecidedInOnePlace,
 )

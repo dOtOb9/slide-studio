@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { emit } from '@tauri-apps/api/event';
+import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+
+type GlobalWithTauriFlag = typeof globalThis & { isTauri?: boolean };
+
+const capabilityFiles = import.meta.glob<string>('/src-tauri/capabilities/*.json', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
+  'core:event:allow-listen': 'plugin:event|listen',
+  'core:event:allow-unlisten': 'plugin:event|unlisten',
+  'core:window:allow-set-title': 'plugin:window|set_title',
+  'core:window:allow-destroy': 'plugin:window|destroy',
+};
+
+const COMMAND_THIS_TEST_SENDS_IN_PLACE_OF_THE_RUST_SIDE = 'plugin:event|emit';
+
+type TauriInternalsInvoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>;
+type WindowWithTauriInternals = typeof window & { __TAURI_INTERNALS__: { invoke: TauriInternalsInvoke } };
+
+function recordEveryCommandIncludingEventsTheMockAnswersItself(sentCommands: Set<string>) {
+  const internals = (window as WindowWithTauriInternals).__TAURI_INTERNALS__;
+  const answer = internals.invoke;
+  internals.invoke = (cmd, args, options) => {
+    if (cmd !== COMMAND_THIS_TEST_SENDS_IN_PLACE_OF_THE_RUST_SIDE) sentCommands.add(cmd);
+    return answer(cmd, args, options);
+  };
+}
+
+async function loadPlatformFresh() {
+  vi.resetModules();
+  return (await import('./index')).platform;
+}
+
+function startTauriMock(sentCommands = new Set<string>()) {
+  const calls: { cmd: string; args: unknown }[] = [];
+  (globalThis as GlobalWithTauriFlag).isTauri = true;
+  mockWindows('main');
+  mockIPC(
+    (cmd, args) => {
+      calls.push({ cmd, args });
+    },
+    { shouldMockEvents: true },
+  );
+  recordEveryCommandIncludingEventsTheMockAnswersItself(sentCommands);
+  return calls;
+}
+
+const stopGuardsBeforeClearingMocks: (() => void)[] = [];
+
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+afterEach(async () => {
+  stopGuardsBeforeClearingMocks.splice(0).forEach((stop) => stop());
+  await flushPromises();
+  delete (globalThis as GlobalWithTauriFlag).isTauri;
+  clearMocks();
+  vi.restoreAllMocks();
+  document.title = '';
+});
+
+describe('起動時に platform を1回だけ選ぶ', () => {
+  it('Tauri の中でなければブラウザ版', async () => {
+    expect((await loadPlatformFresh()).kind).toBe('browser');
+  });
+
+  it('Tauri の中ならデスクトップ版', async () => {
+    startTauriMock();
+    expect((await loadPlatformFresh()).kind).toBe('desktop');
+  });
+});
+
+describe('デスクトップ版が本物の @tauri-apps/api から送るコマンド（Tauri の mocks で確かめる）', () => {
+  it('タイトルは今のウィンドウの set_title で変える', async () => {
+    const calls = startTauriMock();
+    (await loadPlatformFresh()).showWindowTitle('● deck.html - Slide Studio');
+    await flushPromises();
+    expect(calls).toContainEqual({
+      cmd: 'plugin:window|set_title',
+      args: { label: 'main', value: '● deck.html - Slide Studio' },
+    });
+  });
+
+  it('閉じる要求で、変更が無ければ destroy で閉じ、キャンセルなら destroy しない', async () => {
+    const calls = startTauriMock();
+    const platform = await loadPlatformFresh();
+    let unsaved = false;
+    stopGuardsBeforeClearingMocks.push(platform.guardCloseWhileUnsaved(() => unsaved));
+    await flushPromises();
+    const destroyCalls = () => calls.filter((c) => c.cmd === 'plugin:window|destroy');
+
+    await emit('tauri://close-requested');
+    await flushPromises();
+    expect(destroyCalls()).toHaveLength(1);
+
+    unsaved = true;
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await emit('tauri://close-requested');
+    await flushPromises();
+    expect(destroyCalls()).toHaveLength(1);
+  });
+});
+
+describe('デスクトップ版に渡す権限は、platform が送るコマンドの分だけ（src-tauri/capabilities。audit-1 #1）', () => {
+  it('capability は1つで、main ウィンドウに、core:default（パス・画像の読み込み・メニュー・トレイなど）を付けず、listen・unlisten・set_title・destroy だけを許す', () => {
+    const capabilities = Object.values(capabilityFiles).map((text) => JSON.parse(text) as { windows: string[]; permissions: string[] });
+    expect(capabilities).toHaveLength(1);
+    expect(capabilities[0].windows).toEqual(['main']);
+    expect([...capabilities[0].permissions].sort()).toEqual(Object.keys(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
+  });
+
+  it('タイトル・閉じる前の確認・閉じる・確認を外す、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
+    const sentCommands = new Set<string>();
+    startTauriMock(sentCommands);
+    const platform = await loadPlatformFresh();
+    platform.showWindowTitle('deck.html - Slide Studio');
+    const stop = platform.guardCloseWhileUnsaved(() => false);
+    await flushPromises();
+    await emit('tauri://close-requested');
+    await flushPromises();
+    stop();
+    await flushPromises();
+    expect([...sentCommands].sort()).toEqual(Object.values(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
+  });
+});

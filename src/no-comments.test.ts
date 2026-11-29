@@ -18,6 +18,13 @@ const workflowFilesInDotDirectory = import.meta.glob<string>('/.github/workflows
   exhaustive: true,
 });
 
+const rustFiles = import.meta.glob<string>(['/src-tauri/src/**/*.rs', '/src-tauri/build.rs'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const cargoManifests = import.meta.glob<string>('/src-tauri/Cargo.toml', { query: '?raw', import: 'default', eager: true });
+
 const ESLINT_RULE_NAMES_ONLY = String.raw`(\s+[\w@/-]+(\s*,\s*[\w@/-]+)*)?`;
 
 const TOOL_DIRECTIVES_WITHOUT_EXPLANATION = [
@@ -74,6 +81,9 @@ const htmlComments = (text: string) => text.match(/<!--[\s\S]*?-->/g) ?? [];
 const withoutQuotedYamlStrings = (line: string) => line.replace(/'[^']*'|"[^"]*"/g, '');
 const yamlCommentLines = (text: string) =>
   text.split('\n').filter((line) => /(^|\s)#/.test(withoutQuotedYamlStrings(line)));
+const tomlCommentLines = yamlCommentLines;
+const withoutRustStrings = (line: string) => line.replace(/"(?:\\.|[^"\\])*"/g, '""');
+const rustCommentLines = (text: string) => text.split('\n').filter((line) => /\/\/|\/\*/.test(withoutRustStrings(line)));
 
 function commentsPerFile(files: Record<string, string>, find: (file: string, text: string) => string[]) {
   return Object.entries(files)
@@ -101,6 +111,10 @@ describe('コードにコメントを書かない（意図は名前・型・関�
     expect(Object.keys(workflowFilesInDotDirectory)).toEqual(
       expect.arrayContaining(['.github/workflows/ci.yml', '.github/workflows/pr-review-record.yml']),
     );
+    expect(Object.keys(rustFiles)).toEqual(
+      expect.arrayContaining(['/src-tauri/src/main.rs', '/src-tauri/src/lib.rs', '/src-tauri/build.rs']),
+    );
+    expect(Object.keys(cargoManifests)).toEqual(['/src-tauri/Cargo.toml']);
   });
 
   it('TypeScript・JavaScript・tsconfig にコメントが無い（ツールへの指示だけは許す）', () => {
@@ -117,6 +131,14 @@ describe('コードにコメントを書かない（意図は名前・型・関�
 
   it('GitHub Actions のワークフローにコメントの行が無い（説明は name: に書く）', () => {
     expect(commentsPerFile(workflowFilesInDotDirectory, (_, text) => yamlCommentLines(text))).toEqual([]);
+  });
+
+  it('デスクトップ版の Rust（src-tauri）にコメントが無い（#![…] などの属性はコメントではない）', () => {
+    expect(commentsPerFile(rustFiles, (_, text) => rustCommentLines(text))).toEqual([]);
+  });
+
+  it('Cargo.toml にコメントの行が無い', () => {
+    expect(commentsPerFile(cargoManifests, (_, text) => tomlCommentLines(text))).toEqual([]);
   });
 });
 
@@ -172,6 +194,15 @@ describe('コメントの見つけ方', () => {
     expect(cssComments('a { color: red; } /* x */')).toEqual(['/* x */']);
     expect(htmlComments('<p>a</p><!-- x -->')).toEqual(['<!-- x -->']);
     expect(yamlCommentLines('on: push\n  # x\nrun: echo "#1"')).toEqual(['  # x']);
+  });
+
+  it('Rust の行コメント・ブロックコメント・行末のコメントを見つけ、文字列の中の // と属性は数えない', () => {
+    const text = ['// a', '/* b */', 'fn main() {} // c', 'let u = "https://x";', '#![cfg_attr(x, y = "windows")]', 'let e = "a\\"//b";'].join('\n');
+    expect(rustCommentLines(text)).toEqual(['// a', '/* b */', 'fn main() {} // c']);
+  });
+
+  it('TOML のコメントの行を見つけ、引用符の中の # は数えない', () => {
+    expect(tomlCommentLines('# x\nname = "a#b"\nversion = "1" # y')).toEqual(['# x', 'version = "1" # y']);
   });
 
   it('YAML の行末のコメントも見つけ、引用符の中や ${{ }} の中の # は数えない', () => {
