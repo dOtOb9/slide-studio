@@ -18,9 +18,11 @@ npm test             # 単体テスト（vitest run）
 npm run typecheck    # 型チェック（tsc -b）
 npm run lint         # lint（eslint .。src に加えて examples/ と設定ファイルも見る）
 npm run check        # 上の3つを順に
+npm run tauri dev    # デスクトップ版（Tauri）を開発用のウィンドウで開く（Windows。前提は README「起動」）
+npm run tauri build  # デスクトップ版のリリース版とインストーラー（src-tauri/target/。git に入れない）
 ```
 
-作業の区切りでは、上の3つがすべて通っていること。GitHub Actions の CI（`.github/workflows/ci.yml`）も同じ3つを走らせる
+作業の区切りでは、上の3つがすべて通っていること（Tauri の2つは CI で走らせない。デスクトップ版の振る舞いは `src/platform/` のテストで固め、画面は手元の `npm run tauri dev` で確かめる）。GitHub Actions の CI（`.github/workflows/ci.yml`）も同じ3つを走らせる
 （すべてのブランチへの push で走り、同じリポジトリからの PR には push の結果が付く）。
 PR ではもう1つ、`.github/workflows/pr-review-record.yml` が PR の本文に「監査役のレビュー」の記録があるかを確かめる（Draft は対象外。下記「PR の本文」。検査は `scripts/check-pr-body.mjs`）。
 
@@ -62,6 +64,8 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
 | プラグイン | `plugins/<名前>/` | 個々の機能の Msg・update・ツールバー部品。`plugins/builtin.ts` に並べ、起動時に `plugins/host.ts` へ登録する（下記） |
 | 公開 API | `plugin-api/` | プラグインが使ってよいものだけ（Model の型、`edit` など、Deck の編集関数）。`API_VERSION` 付き |
 | 共通の道具 | `app/helpers.ts` | `edit`（履歴に積む）、`withNewIds`、`currentSlide`、`isBusy` など。update と、`plugin-api` 経由で各プラグインが使う |
+| 動く場所の違い | `platform/` | ブラウザ版とデスクトップ版（Tauri）で違うところだけ（ウィンドウのタイトル、閉じる前の確認）。`index.ts` が起動時に1回選び、ほかは `platform` を呼ぶだけ |
+| デスクトップ版の殻 | `src-tauri/` | Tauri v2 の Rust 側（起動するだけ）・ウィンドウの設定・権限（`capabilities/`） |
 
 1. **`src/model/` と `src/app/` は React に依存しない純粋な TypeScript。** ロジックはここに置き、単体テストを書く。`update` は Msg を順に流すだけでテストできる。
    io/ は外の世界とのやり取りだけにし、「どれを書くか・どう選ぶか」の判断は model/ の純粋な関数（例: `imagesToWrite`）にしてテストする（Step 8 audit-1 #2）。
@@ -78,12 +82,17 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
 10. **読み込み→書き出し→読み込み で内容が変わらないこと**（ラウンドトリップ）。ファイル形式に触れる変更では必ずテストする。
 11. ライブラリは「自前で書くと難しく、かつ TEA の流れを壊さないもの」に限る（例: react-moveable は対象要素を自分で書き換える前提で相性が悪く、Step 2 で外した）。
 12. **外から来る値は、型を信じずに入口で形を確かめる**（下記「外から来る値」）。
+13. **ブラウザ版とデスクトップ版の違いは `src/platform/` にだけ書く。** `isTauri()` で分けるのは `platform/index.ts` の1か所（起動時に1回）だけにし、
+    hooks・io・components では分岐しない。`@tauri-apps/api` を import してよいのも `platform/` だけ。デスクトップ側はウィンドウを引数で受け取り（`createDesktopPlatform(appWindow)`）、
+    テストでは偽物のウィンドウで両方の分岐の振る舞いを固める。本物の API が送るコマンドは `@tauri-apps/api/mocks` で確かめる（`platform/index.test.ts`）。
+    Tauri の権限（`src-tauri/capabilities/`）は使うものだけを足し、足したら `platform/index.test.ts` の一覧も直す（一覧と違うとテストが落ちる）。
+    Rust 側（`src-tauri/src/`）にはロジックを書かない（テストと TEA の流れを Web 側に保つため）。
 
 ファイル形式の仕様は README.md を参照。
 
 ### コメントを書かない（オーナーの決定 2026-11-17）
 
-コード（`src/`・`examples/`・`scripts/`・設定ファイル・CSS・HTML・`.github/workflows/`）にはコメントを書かない。見つけたら消す。
+コード（`src/`・`examples/`・`scripts/`・`src-tauri/` の Rust と `Cargo.toml`・設定ファイル・CSS・HTML・`.github/workflows/`）にはコメントを書かない。見つけたら消す。
 読み手が要る情報（なぜそうしているか、ブラウザの癖への対処、外から来る値で確かめないこと など）は、コメント以外で表す:
 
 | 表したいこと | 表し方の例 |
@@ -100,7 +109,7 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
   `@ts-nocheck` は許さない。指示に説明を足さない（`// @vite-ignore: 理由`、`// @ts-expect-error 理由`、`// eslint-disable-next-line x -- 理由` は説明つきのコメントとして落ちる）。
   理由が要るなら、指示を使わずに済む形にするか、名前・テスト名で表す。
 - `src/no-comments.test.ts` が、TypeScript のパーサーで本当のコメントだけを数えて確かめている（文字列・テンプレート・正規表現・JSX の文字の中の `//` は数えない）。
-  CSS・HTML・ワークフローの YAML（行末の `#` も。引用符の中は数えない）は単純な一致で確かめる。新しい種類のコードのファイルを足したら、その glob に入るか確かめる。
+  CSS・HTML・ワークフローの YAML（行末の `#` も。引用符の中は数えない）・`src-tauri` の Rust（文字列の中の `//` と `#![…]` の属性は数えない）・`Cargo.toml` は単純な一致で確かめる。新しい種類のコードのファイルを足したら、その glob に入るか確かめる。
 
 ### 外から来る値（Step 6 の再発防止）
 
