@@ -5,8 +5,13 @@ export const MAX_COLS = 8;
 
 export type TableMsg = { type: 'table/Inserted'; rows: number; cols: number };
 
-const COLUMN_WIDTH_PX = 200;
-const ROW_HEIGHT_PX = 80;
+const PREFERRED_COLUMN_WIDTH_PX = 200;
+const PREFERRED_ROW_HEIGHT_PX = 80;
+const SLIDE_MARGIN_PX = 40;
+
+function cellSizeThatFitsSlide(count: number, preferred: number, slideSide: number): number {
+  return Math.min(preferred, Math.floor((slideSide - 2 * SLIDE_MARGIN_PX) / count));
+}
 
 const TABLE_STYLE_IN_THE_FORM_PARSE_READS_BACK_SO_SAVING_KEEPS_IT_UNCHANGED =
   'border-collapse: collapse; table-layout: fixed; font-size: 28px; color: rgb(31, 41, 51); background: rgb(255, 255, 255);';
@@ -37,8 +42,8 @@ export function tableHtml(rows: number, cols: number): string {
 }
 
 function tableElement(id: string, model: Model, rows: number, cols: number): SlideElement {
-  const w = cols * COLUMN_WIDTH_PX;
-  const h = rows * ROW_HEIGHT_PX;
+  const w = cols * cellSizeThatFitsSlide(cols, PREFERRED_COLUMN_WIDTH_PX, model.deck.width);
+  const h = rows * cellSizeThatFitsSlide(rows, PREFERRED_ROW_HEIGHT_PX, model.deck.height);
   return {
     id,
     tag: 'table',

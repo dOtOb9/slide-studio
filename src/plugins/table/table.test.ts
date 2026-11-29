@@ -90,6 +90,21 @@ describe('table/Inserted', () => {
     expect(biggest.y! + biggest.h!).toBeLessThanOrEqual(m.deck.height);
   });
 
+  it('スライドの大きさが 1280x720 や 960x540 のファイルでも、最大の行・列の表がスライドに収まる（スライドの大きさは deck.html の slide-size で決まる。audit-1 #1）', () => {
+    for (const size of ['1280x720', '960x540']) {
+      const m0 = initModel(
+        parseDeck(`<html><head><meta name="slide-size" content="${size}"></head><body><section></section></body></html>`),
+        's.html',
+      );
+      const m = insert(m0, MAX_ROWS, MAX_COLS);
+      const rect = lastElement(m).rect;
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.x! + rect.w!).toBeLessThanOrEqual(m.deck.width);
+      expect(rect.y! + rect.h!).toBeLessThanOrEqual(m.deck.height);
+    }
+  });
+
   it('スライドが 0 枚・テキスト編集中・ドラッグ中は何もしない', () => {
     const empty = initModel(parseDeck('<body></body>'), 'e.html');
     expect(insert(empty, 2, 2)).toBe(empty);
