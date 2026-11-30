@@ -11,7 +11,16 @@ export type WhichOccurrences<At> = At | typeof EVERY_OCCURRENCE;
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const FALLBACK_CONTEXT_TAG = 'div';
-const ELEMENTS_WHOSE_CONTENT_IS_NOT_TEXT_ON_THE_SLIDE = new Set(['style', 'script']);
+const ELEMENTS_WHOSE_TEXT_IS_NOT_SHOWN_OR_IS_WRITTEN_WITHOUT_ESCAPING = new Set([
+  'style',
+  'script',
+  'xmp',
+  'iframe',
+  'noembed',
+  'noframes',
+  'noscript',
+  'plaintext',
+]);
 
 export function occurrencesInText(text: string, query: string): OffsetInText[] {
   if (query === '') return [];
@@ -62,9 +71,9 @@ function parsedInside(tag: string, html: string): Element {
   return host;
 }
 
-function isInsideNonTextElement(node: Node, host: Element): boolean {
-  for (let p = node.parentElement; p && p !== host; p = p.parentElement) {
-    if (ELEMENTS_WHOSE_CONTENT_IS_NOT_TEXT_ON_THE_SLIDE.has(p.localName)) return true;
+function isInsideNonTextElementIncludingTheSlideElementItself(node: Node, host: Element): boolean {
+  for (let p = node.parentElement; p; p = p === host ? null : p.parentElement) {
+    if (ELEMENTS_WHOSE_TEXT_IS_NOT_SHOWN_OR_IS_WRITTEN_WITHOUT_ESCAPING.has(p.localName)) return true;
   }
   return false;
 }
@@ -73,7 +82,7 @@ function textNodesShownOnTheSlide(host: Element): Text[] {
   const walker = host.ownerDocument.createTreeWalker(host, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!isInsideNonTextElement(n, host)) nodes.push(n as Text);
+    if (!isInsideNonTextElementIncludingTheSlideElementItself(n, host)) nodes.push(n as Text);
   }
   return nodes;
 }

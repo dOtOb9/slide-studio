@@ -109,3 +109,26 @@ describe('replacedInText', () => {
     expect(replacedInText('cat & cat', 'cat', 'dog', 5)).toEqual({ text: 'cat & cat', count: 0 });
   });
 });
+
+const RAW_TEXT_ELEMENTS_WHOSE_TEXT_IS_WRITTEN_WITHOUT_ESCAPING = ['xmp', 'iframe', 'noembed', 'noframes'];
+
+describe('文字として見えない・そのまま書き出される要素（audit-1 #1）', () => {
+  for (const inner of RAW_TEXT_ELEMENTS_WHOSE_TEXT_IS_WRITTEN_WITHOUT_ESCAPING) {
+    it(`${inner} の中の文字には当たらず、置き換える文字のタグが要素にならない`, () => {
+      const html = `<${inner}>cat</${inner}><b>cat</b>`;
+      expect(occurrencesInHtml('div', html, 'cat')).toHaveLength(1);
+      const { html: replaced } = replacedInHtml('div', html, 'cat', `</${inner}><i>x</i>`, EVERY_OCCURRENCE);
+      const reparsed = document.createElement('div');
+      reparsed.innerHTML = replaced;
+      expect(reparsed.querySelector('i')).toBeNull();
+    });
+  }
+
+  for (const tag of ['style', 'script', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'plaintext']) {
+    it(`要素そのものが ${tag} なら、その中身には当たらず書き換えない`, () => {
+      const html = '.cat { color: red }';
+      expect(occurrencesInHtml(tag, html, 'cat')).toEqual([]);
+      expect(replacedInHtml(tag, html, 'cat', 'dog', EVERY_OCCURRENCE).html).toBe(html);
+    });
+  }
+});
