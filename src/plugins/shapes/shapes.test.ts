@@ -53,6 +53,7 @@ const ADDED_SHAPES = ['roundrect', 'triangle', 'star', 'callout', 'line'] as con
 const DIV_SHAPES_WITH_OUTLINE_IN_STYLE = ['roundrect', 'triangle', 'star', 'callout'] as const;
 const POLYGON_SHAPES = ['triangle', 'star', 'callout'] as const;
 const POLYGON_SHAPES_SCALING_WITH_SIZE = ['triangle', 'star'] as const;
+const NARROW_POLYGON_SHAPES = POLYGON_SHAPES_SCALING_WITH_SIZE;
 const PROPERTIES_THAT_MAKE_THE_SHAPE = [
   'background-color',
   'border-radius',
@@ -134,7 +135,7 @@ describe('足した図形（角丸の四角・三角形・星・吹き出し・�
     expect(polygonCoordinates(cssProperty(style, 'clip-path')).every((v) => v === '0' || v.endsWith('%') || v.startsWith('calc('))).toBe(true);
   });
 
-  it.each(POLYGON_SHAPES)('%s は clip-path が中身の文字も切るので、入れた文字を図形の幅に対する % の1列に並べ、内側の中央に寄せる', (shape) => {
+  it.each(NARROW_POLYGON_SHAPES)('%s は clip-path が中身の文字も切るので、入れた文字を図形の幅に対する % の1列に並べ、内側の中央に寄せる', (shape) => {
     const style = inserted(shape).added.style;
     expect(cssProperty(style, 'display')).toBe('grid');
     expect(cssProperty(style, 'grid-template-columns')).toMatch(/^\d+%$/);
@@ -302,6 +303,22 @@ describe('塗りの図形に入れた文字の置き場所', () => {
       expect(LAYOUTS_THAT_MAKE_EACH_INLINE_CHILD_ITS_OWN_ITEM).not.toContain(cssProperty(inserted(shape).added.style, 'display'));
     },
   );
+
+  it('吹き出しは、本体が四角で尻尾の高さが px なので、文字の流れを1つのまま（grid・flex にせず）本体の上下左右の中央に寄せる（Ctrl+B で太字にしても打った順のまま）', () => {
+    const style = inserted('callout').added.style;
+    expect(LAYOUTS_THAT_MAKE_EACH_INLINE_CHILD_ITS_OWN_ITEM).not.toContain(cssProperty(style, 'display'));
+    expect(cssProperty(style, 'align-content')).toBe('center');
+    expect(cssProperty(style, 'text-align')).toBe('center');
+  });
+
+  it('吹き出しは、左揃え・右揃えにした文字が本体の縁に触れないよう、四角と同じ余白を左右と上に px で空ける', () => {
+    const callout = inserted('callout').added.style;
+    const rect = inserted('rect').added.style;
+    for (const side of ['top', 'right', 'left']) {
+      expect(px(cssProperty(callout, `padding-${side}`))).toBeGreaterThan(0);
+      expect(cssProperty(callout, `padding-${side}`)).toBe(cssProperty(rect, `padding-${side}`));
+    }
+  });
 
   it('円は、挿入したときの大きさで円に内接する正方形の幅に文字が収まるよう、左右の余白を px で空ける', () => {
     const { added } = inserted('ellipse');
