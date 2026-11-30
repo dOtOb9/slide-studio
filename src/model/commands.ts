@@ -32,7 +32,7 @@ function sameRect(a: Partial<Rect>, b: Partial<Rect>): boolean {
 
 const POSITION_PROPERTIES_OWNED_BY_RECT = new Set(Object.values(GEOMETRY));
 
-function splitDeclarationsOutsideQuotesAndParens(style: string): string[] {
+export function splitDeclarationsOutsideQuotesAndParens(style: string): string[] {
   const declarations: string[] = [];
   let current = '';
   let quote: string | null = null;

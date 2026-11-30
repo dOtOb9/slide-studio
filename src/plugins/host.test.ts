@@ -320,7 +320,6 @@ describe('API 1.5（書き出しの形式 exporters を足した）の後方互�
 
 describe('API 1.6（updateElement の style と moveElement を足した）の後方互換', () => {
   it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'])('apiVersion %s のプラグインも登録でき、style を渡さない updateElement は今の style を変えずに位置と中身だけを変える', (version) => {
-    expect(API_VERSION).toBe('1.6');
     expect(isCompatible(version)).toBe(true);
     registerPlugin(
       {
@@ -363,6 +362,48 @@ describe('API 1.6（updateElement の style と moveElement を足した）の�
     expect(elements[elements.length - 1].id).toBe(before.deck.slides[2].elements[0].id);
     expect(elements[elements.length - 1].style).toBe('color:red');
     expect(pluginApi.moveElement).toBe(api.moveElement);
+  });
+});
+
+describe('API 1.7（描いた要素の大きさを CSS の変数 --el-w / --el-h で読める）の後方互換', () => {
+  it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6'])('apiVersion %s のプラグインも登録でき、api.renderSlideHtml の描画は今までの style の後ろに変数を足しただけ', (version) => {
+    expect(API_VERSION).toBe('1.7');
+    expect(isCompatible(version)).toBe(true);
+    let drawn = '';
+    registerPlugin(
+      {
+        name: 'old',
+        apiVersion: version,
+        update: (m: Model) => {
+          drawn = api.renderSlideHtml(m.deck, m.deck.slides[2]);
+          return m;
+        },
+      },
+      'external',
+    );
+    update(setup(), { type: 'old/Drawn' });
+    expect(drawn).toContain('left:1240px; top:300px; width:520px; height:520px; ');
+    expect(drawn).toMatch(/; --el-w:520px; --el-h:520px"/);
+  });
+
+  it('1.7 のプラグインは style に var(--el-w) を書いて、要素の大きさに比べた余白にできる', () => {
+    registerPlugin(
+      {
+        name: 'pad',
+        apiVersion: '1.7',
+        update: (m: Model) => {
+          const slide = m.deck.slides[2];
+          const circle = slide.elements[2];
+          return api.edit(m, api.updateElement(m.deck, slide.id, circle.id, { style: 'padding:0 calc(var(--el-w) * 0.25)' }));
+        },
+      },
+      'external',
+    );
+    const after = update(setup(), { type: 'pad/Padded' });
+    const host = document.createElement('div');
+    host.innerHTML = api.renderSlideHtml(after.deck, after.deck.slides[2]);
+    const circle = host.querySelector<HTMLElement>(`[data-id="${after.deck.slides[2].elements[2].id}"]`)!;
+    expect(circle.getAttribute('style')).toBe('left:1240px; top:300px; width:520px; height:520px; padding:0 calc(var(--el-w) * 0.25); --el-w:520px; --el-h:520px');
   });
 });
 

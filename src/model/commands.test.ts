@@ -133,7 +133,7 @@ describe('updateElement の style', () => {
 
   it('プレースホルダーの style も変えられ、レイアウトの style より後ろに書かれて勝つ', () => {
     const next = updateElement(deck, slide.id, title.id, { style: 'border-bottom:none' });
-    expect(renderSlideHtml(next, next.slides[1])).toMatch(/border-bottom: 4px solid rgb\(30, 58, 95\);+ border-bottom:none"/);
+    expect(renderSlideHtml(next, next.slides[1])).toMatch(/border-bottom: 4px solid rgb\(30, 58, 95\);+ border-bottom:none; --el-w:1680px; --el-h:140px"/);
     expect(serializeDeck(next)).toContain('<div data-ph="title" style="border-bottom:none">');
   });
 });

@@ -1,3 +1,4 @@
+import { splitDeclarationsOutsideQuotesAndParens } from './commands';
 import { elementAttrs, elementHtml, styleText, type ResolveSrc } from './serialize';
 import type { Deck, Rect, Slide, SlideElement } from './types';
 
@@ -28,11 +29,42 @@ section > * { position: absolute; box-sizing: border-box; margin: 0; }
 `;
 }
 
+const ELEMENT_SIZE_VARIABLES = { w: '--el-w', h: '--el-h' } as const satisfies Partial<Record<keyof Rect, string>>;
+
+const SIZE_VARIABLE_NAMES_OWNED_BY_RENDERER: ReadonlySet<string> = new Set(Object.values(ELEMENT_SIZE_VARIABLES));
+
+function declaresSizeVariableOwnedByRenderer(declaration: string): boolean {
+  const caseSensitiveCustomPropertyName = declaration.split(':')[0].trim();
+  return SIZE_VARIABLE_NAMES_OWNED_BY_RENDERER.has(caseSensitiveCustomPropertyName);
+}
+
+function withoutSizeVariablesWrittenInFile(style: string): string {
+  const declarations = splitDeclarationsOutsideQuotesAndParens(style);
+  const kept = declarations.filter((d) => !declaresSizeVariableOwnedByRenderer(d));
+  return kept.length === declarations.length ? style : kept.join(';').trim();
+}
+
+function sizeVariablesKnownFromRect(rect: Partial<Rect>): string {
+  const parts: string[] = [];
+  for (const [key, name] of Object.entries(ELEMENT_SIZE_VARIABLES) as [keyof Rect, string][]) {
+    const v = rect[key];
+    if (v !== undefined) parts.push(`${name}:${v}px`);
+  }
+  return parts.join('; ');
+}
+
 export function renderSlideHtml(deck: Deck, slide: Slide, resolveSrc?: ResolveSrc): string {
   const parts = slide.elements.map((el) => {
     const ph = findPlaceholder(deck, slide, el);
-    const layoutStyleThenSlideStyleSoSlideWins = [ph?.style, el.style].filter(Boolean).join('; ');
-    const style = styleText(resolveRect(deck, slide, el), layoutStyleThenSlideStyleSoSlideWins);
+    const rect = resolveRect(deck, slide, el);
+    const layoutStyleThenSlideStyleSoSlideWins = [ph?.style ?? '', el.style]
+      .map(withoutSizeVariablesWrittenInFile)
+      .filter(Boolean)
+      .join('; ');
+    const sizeVariablesLastSoNothingWrittenBeforeCanOverride = sizeVariablesKnownFromRect(rect);
+    const style = [styleText(rect, layoutStyleThenSlideStyleSoSlideWins), sizeVariablesLastSoNothingWrittenBeforeCanOverride]
+      .filter(Boolean)
+      .join('; ');
     const attrs: Record<string, string> = { ...elementAttrs(el, resolveSrc), 'data-id': el.id };
     if (el.ph) attrs['data-ph'] = el.ph;
     return elementHtml(el.tag, attrs, style, el.html);

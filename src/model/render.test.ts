@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import sample from '../samples/sample-deck.html?raw';
+import { updateElement } from './commands';
+import { parseDeck } from './parse';
+import { renderSlideHtml } from './render';
+import { serializeDeck } from './serialize';
+import type { Deck, SlideElement } from './types';
+
+const TRIANGLE_STYLE = 'background:#4c6ef5; clip-path:polygon(50% 0%, 100% 100%, 0% 100%)';
+
+function element(id: string, fields: Partial<SlideElement>): SlideElement {
+  return { id, tag: 'div', rect: {}, style: '', attrs: {}, html: '', ...fields };
+}
+
+function deckWith(elements: SlideElement[], placeholderStyle = 'font-size:40px'): Deck {
+  return {
+    width: 1920,
+    height: 1080,
+    css: '',
+    layouts: [{ name: 'tb', placeholders: [{ name: 'body', rect: { x: 120, y: 260, w: 1680, h: 740 }, style: placeholderStyle }] }],
+    slides: [{ id: 's1', layout: 'tb', notes: '', elements }],
+  };
+}
+
+function renderedElement(deck: Deck, id: string): HTMLElement {
+  const host = document.createElement('div');
+  host.innerHTML = renderSlideHtml(deck, deck.slides[0]);
+  return host.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+}
+
+const renderedStyle = (deck: Deck, id: string) => renderedElement(deck, id).getAttribute('style');
+
+describe('要素の大きさの CSS の変数（--el-w / --el-h）', () => {
+  it('ファイルに書かれた幅と高さを、今までの style の後ろに --el-w / --el-h として足す', () => {
+    const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: TRIANGLE_STYLE, attrs: { 'data-shape': 'triangle' } })]);
+    expect(renderedStyle(deck, 'tri')).toBe(`left:10px; top:20px; width:360px; height:300px; ${TRIANGLE_STYLE}; --el-w:360px; --el-h:300px`);
+  });
+
+  it('描いた要素の style から、変数が要素の大きさ（px）として読める', () => {
+    const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: TRIANGLE_STYLE })]);
+    const style = renderedElement(deck, 'tri').style;
+    expect(style.getPropertyValue('--el-w').trim()).toBe('360px');
+    expect(style.getPropertyValue('--el-h').trim()).toBe('300px');
+  });
+
+  it('プレースホルダーは、レイアウトから受け継いだ大きさとスライドでの上書きを合わせた大きさにする', () => {
+    const deck = deckWith([element('body', { ph: 'body', rect: { w: 1000 }, html: '本文' })]);
+    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1000px; height:740px; font-size:40px; --el-w:1000px; --el-h:740px');
+  });
+
+  it('大きさがファイルに無い要素には変数を書かない（描くときに測らない。サムネイルと書き出しは測れないため、画面と見た目がずれないように）', () => {
+    const deck = deckWith([element('free', { rect: { x: 0, y: 0 }, style: 'width:50%; height:auto' })]);
+    expect(renderedStyle(deck, 'free')).toBe('left:0px; top:0px; width:50%; height:auto');
+  });
+
+  it('幅か高さの片方だけがファイルにあれば、ある方の変数だけを書く', () => {
+    const deck = deckWith([element('wide', { rect: { x: 0, y: 0, w: 400 } }), element('tall', { rect: { h: 90 } })]);
+    expect(renderedStyle(deck, 'wide')).toBe('left:0px; top:0px; width:400px; --el-w:400px');
+    expect(renderedStyle(deck, 'tall')).toBe('height:90px; --el-h:90px');
+  });
+
+  it('リサイズで rect が変わると、次に描いた変数も新しい大きさになる', () => {
+    const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: TRIANGLE_STYLE })]);
+    const resized = updateElement(deck, 's1', 'tri', { rect: { w: 720, h: 600 } });
+    expect(renderedStyle(resized, 'tri')).toMatch(/; --el-w:720px; --el-h:600px$/);
+  });
+
+  it('見本の deck のすべての要素で、変数の値が描いた width / height と同じ', () => {
+    const deck = parseDeck(sample);
+    for (const slide of deck.slides) {
+      const host = document.createElement('div');
+      host.innerHTML = renderSlideHtml(deck, slide);
+      for (const el of Array.from(host.querySelectorAll<HTMLElement>('section > *'))) {
+        expect(el.style.getPropertyValue('--el-w').trim()).toBe(el.style.width);
+        expect(el.style.getPropertyValue('--el-h').trim()).toBe(el.style.height);
+      }
+    }
+  });
+});
+
+describe('要素の大きさの変数は保存しない（描くときだけ足す）', () => {
+  it('serializeDeck は --el-w / --el-h を書かない', () => {
+    const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: TRIANGLE_STYLE }), element('body', { ph: 'body', rect: {} })]);
+    expect(serializeDeck(deck)).not.toMatch(/--el-[wh]/);
+    expect(serializeDeck(parseDeck(sample))).not.toMatch(/--el-[wh]/);
+  });
+});
+
+describe('ファイルに書かれた --el-w / --el-h（外から来る値）', () => {
+  const written = `--el-w:10px; ${TRIANGLE_STYLE}; --el-h: 5px !important`;
+
+  it('描くときは捨てて、土台が要素の大きさで書いた値だけにする（!important でも）', () => {
+    const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: written })]);
+    expect(renderedStyle(deck, 'tri')).toBe(`left:10px; top:20px; width:360px; height:300px; ${TRIANGLE_STYLE}; --el-w:360px; --el-h:300px`);
+  });
+
+  it('大きさがファイルに無い要素でも捨てる（変数は「要素の大きさ」か「無い」のどちらか）', () => {
+    const deck = deckWith([element('free', { rect: { x: 0, y: 0 }, style: '--el-w:10px; color:red' })]);
+    expect(renderedStyle(deck, 'free')).toBe('left:0px; top:0px; color:red');
+  });
+
+  it('レイアウトのプレースホルダーに書かれたものも捨てる', () => {
+    const deck = deckWith([element('body', { ph: 'body', rect: {} })], '--el-h:1px; font-size:40px');
+    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1680px; height:740px; font-size:40px; --el-w:1680px; --el-h:740px');
+  });
+
+  it('値の中の引用符や括弧の中の ; で宣言を切り違えない', () => {
+    const deck = deckWith([element('tri', { rect: { w: 360 }, style: `--el-w:url("a;b"); --el-h:calc(1px; 2px); color:red` })]);
+    expect(renderedStyle(deck, 'tri')).toBe('width:360px; color:red; --el-w:360px');
+  });
+
+  it('名前が違う変数（大文字の --EL-W、--el-width など）は別の変数なので残す', () => {
+    const deck = deckWith([element('tri', { rect: { w: 360 }, style: '--EL-W:1px; --el-width:2px' })]);
+    expect(renderedStyle(deck, 'tri')).toBe('width:360px; --EL-W:1px; --el-width:2px; --el-w:360px');
+  });
+
+  it('Deck とファイルには書かれたまま残す（読み込み→書き出し→読み込み で変わらない）', () => {
+    const html = `<body><section data-layout="blank"><div data-el style="left:10px; top:20px; width:360px; height:300px; --el-w:10px; color:red"></div></section></body>`;
+    const deck = parseDeck(html);
+    expect(deck.slides[0].elements[0].style).toContain('--el-w');
+    const once = serializeDeck(deck);
+    expect(once).toContain('--el-w');
+    expect(serializeDeck(parseDeck(once))).toBe(once);
+  });
+});
