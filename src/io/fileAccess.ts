@@ -34,7 +34,7 @@ export interface FileAccess {
     saveAs: boolean,
     images: Record<string, Blob>,
     html: (imagesWrittenToFolder: boolean) => Promise<string>,
-    proceed: (dest: SaveDestination) => boolean,
+    proceed: (dest: SaveDestination) => Promise<boolean>,
   ): Promise<SavedFile | null>;
   saveExportedFile(
     suggestedName: string,

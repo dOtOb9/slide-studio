@@ -193,21 +193,21 @@ async function saveFile(
   saveAs: boolean,
   images: Record<string, Blob>,
   html: (imagesWrittenToFolder: boolean) => Promise<string>,
-  proceed: (dest: SaveDestination) => boolean,
+  proceed: (dest: SaveDestination) => Promise<boolean>,
 ): Promise<{ name: string; canReadFolder: boolean; embedded: boolean } | null> {
   if (fsWindow.showSaveFilePicker) {
     try {
       const showsPicker = saveAs || !overwriteTargetOutsideModel;
       const grantedBeforePicker = grantedFolderOfOpenedFile;
       const askBeforePickerSinceBrowserCreatesFileOnPick = showsPicker && !grantedBeforePicker;
-      if (askBeforePickerSinceBrowserCreatesFileOnPick && !proceed(SOMEWHERE_ELSE_INCLUDING_DOWNLOADS)) return null;
+      if (askBeforePickerSinceBrowserCreatesFileOnPick && !(await proceed(SOMEWHERE_ELSE_INCLUDING_DOWNLOADS))) return null;
       const target =
         saveAs || !overwriteTargetOutsideModel
           ? await fsWindow.showSaveFilePicker({ suggestedName: name, types: PICKER_TYPES })
           : overwriteTargetOutsideModel;
       const directlyInGrantedFolder = grantedBeforePicker !== null && (await isDirectlyIn(grantedBeforePicker, target));
       const destinationKnownOnlyAfterPicker = !askBeforePickerSinceBrowserCreatesFileOnPick;
-      if (destinationKnownOnlyAfterPicker && !proceed({ overwritesOpenedFile: !showsPicker, directlyInGrantedFolder })) return null;
+      if (destinationKnownOnlyAfterPicker && !(await proceed({ overwritesOpenedFile: !showsPicker, directlyInGrantedFolder }))) return null;
       let folderForTarget = directlyInGrantedFolder ? grantedBeforePicker : null;
       let imagesWrittenToFolder = true;
       let embeddedSoUserShouldBeTold = false;
@@ -237,7 +237,7 @@ async function saveFile(
       throw e;
     }
   }
-  if (!proceed(SOMEWHERE_ELSE_INCLUDING_DOWNLOADS)) return null;
+  if (!(await proceed(SOMEWHERE_ELSE_INCLUDING_DOWNLOADS))) return null;
   download(new Blob([await html(false)], { type: 'text/html' }), name);
   return { name, canReadFolder: false, embedded: false };
 }

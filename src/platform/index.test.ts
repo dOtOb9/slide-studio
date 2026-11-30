@@ -17,6 +17,7 @@ const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
   'core:window:allow-destroy': 'plugin:window|destroy',
   'dialog:allow-open': 'plugin:dialog|open',
   'dialog:allow-save': 'plugin:dialog|save',
+  'dialog:allow-message': 'plugin:dialog|message',
   'fs:allow-read-text-file': 'plugin:fs|read_text_file',
   'fs:allow-write-text-file': 'plugin:fs|write_text_file',
   'fs:allow-read-file': 'plugin:fs|read_file',
@@ -106,8 +107,9 @@ describe('デスクトップ版が本物の @tauri-apps/api から送るコマ�
     });
   });
 
-  it('閉じる要求で、変更が無ければ destroy で閉じ、キャンセルなら destroy しない', async () => {
-    const calls = startTauriMock();
+  it('閉じる要求で、変更が無ければ destroy で閉じ、変更があれば dialog で確かめて、キャンセルなら destroy せず OK なら destroy する', async () => {
+    let answerToQuestion: string | null = 'キャンセル';
+    const calls = startTauriMock(new Set<string>(), (cmd) => (cmd === 'plugin:dialog|message' ? answerToQuestion : null));
     const platform = await loadPlatformFresh();
     let unsaved = false;
     stopGuardsBeforeClearingMocks.push(platform.guardCloseWhileUnsaved(() => unsaved));
@@ -119,10 +121,18 @@ describe('デスクトップ版が本物の @tauri-apps/api から送るコマ�
     expect(destroyCalls()).toHaveLength(1);
 
     unsaved = true;
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     await emit('tauri://close-requested');
     await flushPromises();
     expect(destroyCalls()).toHaveLength(1);
+    expect(calls).toContainEqual({
+      cmd: 'plugin:dialog|message',
+      args: expect.objectContaining({ message: '保存していない変更があります。破棄して閉じますか？' }),
+    });
+
+    answerToQuestion = 'OK';
+    await emit('tauri://close-requested');
+    await flushPromises();
+    expect(destroyCalls()).toHaveLength(2);
   });
 });
 
@@ -134,7 +144,7 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
     expect([...capabilities[0].permissions].sort()).toEqual(Object.keys(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
   });
 
-  it('タイトル・閉じる前の確認・閉じる・開く・images/ を読む・画像つきで保存・書き出し、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
+  it('タイトル・閉じる前の確認・閉じる・開く・images/ を読む・画像つきで保存・書き出し、・確かめる・知らせる、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
     const sentCommands = new Set<string>();
     startTauriMock(sentCommands, answerLikeTheRustSideForAFolderWithDeckAndOneImage);
     const platform = await loadPlatformFresh();
@@ -145,13 +155,15 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
     await flushPromises();
     stop();
     await flushPromises();
+    expect(await platform.ask('続けますか？')).toBe(false);
+    await platform.tell('できませんでした');
     const opened = await platform.files.openFile();
     expect(opened?.name).toBe('deck.html');
     const read = await platform.files.readImageFiles(['images/aaaa.png']);
     expect(read.problems).toEqual([]);
     const pngBlob = new Blob([new Uint8Array(PNG_BYTES)], { type: 'image/png' });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await platform.files.saveFile('deck.html', false, { 'images/bbbb.png': pngBlob }, async () => '<html></html>', () => true);
+    await platform.files.saveFile('deck.html', false, { 'images/bbbb.png': pngBlob }, async () => '<html></html>', async () => true);
     await platform.files.saveExportedFile('deck-slideshow.html', { description: '発表用 HTML', mimeType: 'text/html', extension: 'html' }, async () => new Blob(['x']));
     expect([...sentCommands].sort()).toEqual(Object.values(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
   });

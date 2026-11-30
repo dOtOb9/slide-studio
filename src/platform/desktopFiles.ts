@@ -107,7 +107,7 @@ export function createDesktopFileAccess(apis: DesktopFileApis): FileAccess {
         overwritesOpenedFile: target === opened,
         directlyInGrantedFolder: opened !== null && folderOf(target) === folderOf(opened),
       };
-      if (!proceed(destination)) return null;
+      if (!(await proceed(destination))) return null;
       let imagesWrittenToFolder = true;
       if (Object.keys(images).length > 0) {
         try {

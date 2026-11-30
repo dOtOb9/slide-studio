@@ -86,7 +86,7 @@ function fakeDesktop() {
 const pngBlob = () => new Blob([PNG_BYTES], { type: 'image/png' });
 const html = (imagesWrittenToFolder: boolean) => Promise.resolve(`<html>${imagesWrittenToFolder ? 'linked' : 'embedded'}</html>`);
 const textOf = (bytes: Uint8Array | undefined) => (bytes ? new TextDecoder().decode(bytes) : undefined);
-const alwaysProceed = () => true;
+const alwaysProceed = async () => true;
 
 async function openedAt(folder: string, imageNames: string[] = []) {
   const desktop = fakeDesktop();
@@ -246,7 +246,7 @@ describe('デスクトップ版の保存', () => {
 
   it('上書き保存の行き先は「開いたファイルそのもの」として確かめてもらう', async () => {
     const { access } = await openedAt('C:\\tmp\\a');
-    const proceed = vi.fn((dest: SaveDestination) => Boolean(dest));
+    const proceed = vi.fn(async (dest: SaveDestination) => Boolean(dest));
     await access.saveFile('deck.html', false, {}, html, proceed);
     expect(proceed).toHaveBeenCalledWith({ overwritesOpenedFile: true, directlyInGrantedFolder: true });
   });
@@ -265,7 +265,7 @@ describe('デスクトップ版の保存', () => {
 
   it('保存先を選ばなければ、確かめずに何もしない', async () => {
     const desktop = fakeDesktop();
-    const proceed = vi.fn(() => true);
+    const proceed = vi.fn(async () => true);
     expect(await createDesktopFileAccess(desktop.apis).saveFile('a.html', false, {}, html, proceed)).toBeNull();
     expect(proceed).not.toHaveBeenCalled();
   });
@@ -280,7 +280,7 @@ describe('デスクトップ版の保存', () => {
     const { desktop, access } = await openedAt('C:\\tmp\\a');
     desktop.saveAnswers.push('C:\\tmp\\c\\copy.html');
     desktop.log.length = 0;
-    const proceed = vi.fn(() => false);
+    const proceed = vi.fn(async () => false);
     expect(await access.saveFile('deck.html', true, { [IMG_A]: pngBlob() }, html, proceed)).toBeNull();
     expect(proceed).toHaveBeenCalledWith({ overwritesOpenedFile: false, directlyInGrantedFolder: false });
     expect(desktop.log).toEqual([]);
@@ -289,7 +289,7 @@ describe('デスクトップ版の保存', () => {
   it('同じフォルダへの名前を付けて保存は、images/ を共有するので「許可済みのフォルダの直下」として確かめる', async () => {
     const { desktop, access } = await openedAt('C:\\tmp\\a');
     desktop.saveAnswers.push('C:\\tmp\\a\\copy.html');
-    const proceed = vi.fn(() => true);
+    const proceed = vi.fn(async () => true);
     await access.saveFile('deck.html', true, {}, html, proceed);
     expect(proceed).toHaveBeenCalledWith({ overwritesOpenedFile: false, directlyInGrantedFolder: true });
   });

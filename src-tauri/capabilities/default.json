@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "main ウィンドウで src/platform が送るコマンドだけを許す。fs のスコープは書かない（ダイアログで選んだファイルと、その隣の images/ だけが実行時に入る）",
+  "description": "main ウィンドウで src/platform が送るコマンドだけを許す（確かめる・知らせるは dialog の message）。fs のスコープは書かない（ダイアログで選んだファイルと、その隣の images/ だけが実行時に入る）",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
@@ -10,6 +10,7 @@
     "core:window:allow-destroy",
     "dialog:allow-open",
     "dialog:allow-save",
+    "dialog:allow-message",
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",
     "fs:allow-read-file",

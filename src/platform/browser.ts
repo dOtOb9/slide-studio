@@ -14,6 +14,8 @@ export function createBrowserPlatform(page: Window = window, files: FileAccess =
   return {
     kind: 'browser',
     files,
+    ask: async (question) => page.confirm(question),
+    tell: async (message) => page.alert(message),
     showWindowTitle: (title) => {
       page.document.title = title;
     },

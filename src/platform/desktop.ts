@@ -5,18 +5,32 @@ import type { Platform, StopGuarding } from './types';
 
 export type DesktopWindow = Pick<TauriWindow, 'setTitle' | 'onCloseRequested'>;
 
+export interface DesktopDialogs {
+  ask(question: string): Promise<boolean>;
+  tell(message: string): Promise<void>;
+}
+
 export const DISCARD_UNSAVED_AND_CLOSE_QUESTION = '保存していない変更があります。破棄して閉じますか？';
+
+async function userAgreedToDiscard(dialogs: DesktopDialogs): Promise<boolean> {
+  try {
+    return await dialogs.ask(DISCARD_UNSAVED_AND_CLOSE_QUESTION);
+  } catch (e) {
+    console.warn('閉じる前に確かめられなかったので、閉じずに残します', e);
+    return false;
+  }
+}
 
 function askBeforeClosingWindowWhileUnsaved(
   appWindow: DesktopWindow,
-  page: Window,
+  dialogs: DesktopDialogs,
   hasUnsavedChanges: () => boolean,
 ): StopGuarding {
   let stopListening: (() => void) | null = null;
   let stoppedBeforeListenerWasRegistered = false;
   appWindow
-    .onCloseRequested((event) => {
-      if (hasUnsavedChanges() && !page.confirm(DISCARD_UNSAVED_AND_CLOSE_QUESTION)) event.preventDefault();
+    .onCloseRequested(async (event) => {
+      if (hasUnsavedChanges() && !(await userAgreedToDiscard(dialogs))) event.preventDefault();
     })
     .then(
       (unlisten) => {
@@ -32,17 +46,24 @@ function askBeforeClosingWindowWhileUnsaved(
   };
 }
 
-export function createDesktopPlatform(appWindow: DesktopWindow, files: FileAccess, page: Window = window): Platform {
+export function createDesktopPlatform(
+  appWindow: DesktopWindow,
+  files: FileAccess,
+  dialogs: DesktopDialogs,
+  page: Window = window,
+): Platform {
   return {
     kind: 'desktop',
     files,
+    ask: (question) => dialogs.ask(question),
+    tell: (message) => dialogs.tell(message),
     showWindowTitle: (title) => {
       page.document.title = title;
       appWindow.setTitle(title).catch((e: unknown) => console.warn('ウィンドウのタイトルを変えられませんでした', e));
     },
     guardCloseWhileUnsaved: (hasUnsavedChanges) => {
       const stopKeepingPageOnReload = keepPageOpenWhileUnsaved(page, hasUnsavedChanges);
-      const stopAskingOnClose = askBeforeClosingWindowWhileUnsaved(appWindow, page, hasUnsavedChanges);
+      const stopAskingOnClose = askBeforeClosingWindowWhileUnsaved(appWindow, dialogs, hasUnsavedChanges);
       return () => {
         stopKeepingPageOnReload();
         stopAskingOnClose();

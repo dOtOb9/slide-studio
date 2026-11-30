@@ -12,23 +12,24 @@ import {
 import { exportFileName } from '../model/exportName';
 import { parseDeck } from '../model/parse';
 import { runExporter, type ExporterEntry } from '../plugins/host';
+import { platform } from '../platform';
 import { openFile, readImageFiles, requestFolder, saveExportedFile, saveFile } from './file';
 import { deckHtml } from './images';
 
 const dispatch = (msg: Msg) => useStore.getState().dispatch(msg);
 
 const report = (what: string, e: unknown) =>
-  window.alert(`${what}できませんでした: ${e instanceof Error ? e.message : String(e)}`);
+  platform.tell(`${what}できませんでした: ${e instanceof Error ? e.message : String(e)}`);
 
 export async function openDeck() {
-  if (isDirty(getModel()) && !window.confirm('保存していない変更があります。破棄して開きますか？')) return;
+  if (isDirty(getModel()) && !(await platform.ask('保存していない変更があります。破棄して開きますか？'))) return;
   try {
     const result = await openFile();
     if (!result) return;
     dispatch({ type: 'DeckLoaded', deck: parseDeck(result.html), fileName: result.name, canReadFolder: result.canReadFolder });
     if (result.folderAlreadyGranted) await loadMissingImages();
   } catch (e) {
-    report('開く', e);
+    await report('開く', e);
   }
 }
 
@@ -36,9 +37,9 @@ export async function grantFolderAccess() {
   try {
     if (!(await requestFolder())) return;
     const problems = await loadMissingImages();
-    if (problems.length > 0) window.alert(`images/ から読めなかった画像が ${problems.length} 件あります（詳しくはコンソール）`);
+    if (problems.length > 0) await platform.tell(`images/ から読めなかった画像が ${problems.length} 件あります（詳しくはコンソール）`);
   } catch (e) {
-    report('画像の読み込みが', e);
+    await report('画像の読み込みが', e);
   }
 }
 
@@ -54,9 +55,9 @@ async function loadMissingImages(): Promise<string[]> {
 export async function saveDeck(saveAs = false) {
   const { deck: deckAsOfSaveStart, fileName, images, canReadFolder } = getModel();
   try {
-    const proceed = (dest: SaveDestination) => {
+    const proceed = async (dest: SaveDestination) => {
       const lost = imagesLostBySave(deckAsOfSaveStart, images, dest);
-      return lost.length === 0 || window.confirm(lostImagesQuestion(lost.length, canReadFolder));
+      return lost.length === 0 || (await platform.ask(lostImagesQuestion(lost.length, canReadFolder)));
     };
     const saved = await saveFile(
       fileName,
@@ -67,16 +68,16 @@ export async function saveDeck(saveAs = false) {
     );
     if (!saved) return;
     dispatch({ type: 'DeckSaved', deck: deckAsOfSaveStart, fileName: saved.name, canReadFolder: saved.canReadFolder });
-    if (saved.embedded) window.alert('フォルダに書けないので、画像を deck.html の中に入れて保存しました');
+    if (saved.embedded) await platform.tell('フォルダに書けないので、画像を deck.html の中に入れて保存しました');
   } catch (e) {
-    report('保存', e);
+    await report('保存', e);
   }
 }
 
 export async function exportDeck(entry: ExporterEntry) {
   const { deck, fileName, images, canReadFolder } = getModel();
   const missing = missingImagePaths(deck, images).length;
-  if (missing > 0 && !window.confirm(missingImagesExportQuestion(missing, canReadFolder))) return;
+  if (missing > 0 && !(await platform.ask(missingImagesExportQuestion(missing, canReadFolder)))) return;
   const { exporter } = entry;
   try {
     await saveExportedFile(
@@ -85,6 +86,6 @@ export async function exportDeck(entry: ExporterEntry) {
       () => runExporter(entry, { deck, images: imagesToWrite(deck, images), fileName }),
     );
   } catch (e) {
-    report('書き出し', e);
+    await report('書き出し', e);
   }
 }
