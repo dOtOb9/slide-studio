@@ -1,8 +1,10 @@
-import { currentSlide, edit, findElement, isBusy, updateElement, type Model, type Rect } from '../../plugin-api';
+import { currentSlide, edit, findElement, isBusy, moveElement, updateElement, type Model, type Rect } from '../../plugin-api';
 
 export type AlignEdge = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
 
-export type ArrangeMsg = { type: 'arrange/Aligned'; edge: AlignEdge };
+export type RestackMove = 'front' | 'forward' | 'backward' | 'back';
+
+export type ArrangeMsg = { type: 'arrange/Aligned'; edge: AlignEdge } | { type: 'arrange/Restacked'; to: RestackMove };
 
 type MeasuredAfterRender = Rect;
 type SlideSize = { width: number; height: number };
@@ -40,6 +42,39 @@ function alreadyThere(box: MeasuredAfterRender, target: Partial<Rect>): boolean 
   return (target.x ?? box.x) === box.x && (target.y ?? box.y) === box.y;
 }
 
+type IndexFromBackmost = number;
+
+function restackedIndex(to: unknown, from: IndexFromBackmost, count: number): IndexFromBackmost | null {
+  switch (to) {
+    case 'front':
+      return count - 1;
+    case 'forward':
+      return Math.min(from + 1, count - 1);
+    case 'backward':
+      return Math.max(from - 1, 0);
+    case 'back':
+      return 0;
+    default:
+      return null;
+  }
+}
+
+type Restack = { slideId: string; elementId: string; toIndexAfterRemoval: IndexFromBackmost };
+
+function restackOfSelection(model: Model, to: unknown): Restack | null {
+  const slide = currentSlide(model);
+  if (isBusy(model) || !model.selectedId || !slide) return null;
+  const from = slide.elements.findIndex((e) => e.id === model.selectedId);
+  if (from < 0) return null;
+  const target = restackedIndex(to, from, slide.elements.length);
+  if (target === null || target === from) return null;
+  return { slideId: slide.id, elementId: model.selectedId, toIndexAfterRemoval: target };
+}
+
+export function canRestack(model: Model, to: unknown): boolean {
+  return restackOfSelection(model, to) !== null;
+}
+
 export function updateArrange(model: Model, msg: ArrangeMsg): Model {
   switch (msg.type) {
     case 'arrange/Aligned': {
@@ -49,6 +84,11 @@ export function updateArrange(model: Model, msg: ArrangeMsg): Model {
       const target = alignedPosition(msg.edge, box, model.deck);
       if (!target || alreadyThere(box, target)) return model;
       return edit(model, updateElement(model.deck, slide.id, model.selectedId, { rect: target }));
+    }
+    case 'arrange/Restacked': {
+      const restack = restackOfSelection(model, msg.to);
+      if (!restack) return model;
+      return edit(model, moveElement(model.deck, restack.slideId, restack.elementId, restack.toIndexAfterRemoval));
     }
   }
 }
