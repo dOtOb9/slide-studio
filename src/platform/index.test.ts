@@ -15,7 +15,27 @@ const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
   'core:event:allow-unlisten': 'plugin:event|unlisten',
   'core:window:allow-set-title': 'plugin:window|set_title',
   'core:window:allow-destroy': 'plugin:window|destroy',
+  'dialog:allow-open': 'plugin:dialog|open',
+  'dialog:allow-save': 'plugin:dialog|save',
+  'fs:allow-read-text-file': 'plugin:fs|read_text_file',
+  'fs:allow-write-text-file': 'plugin:fs|write_text_file',
+  'fs:allow-read-file': 'plugin:fs|read_file',
+  'fs:allow-write-file': 'plugin:fs|write_file',
+  'fs:allow-mkdir': 'plugin:fs|mkdir',
+  'fs:allow-exists': 'plugin:fs|exists',
+  'allow-allow-images-folder-next-to': 'allow_images_folder_next_to',
 };
+
+const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3];
+
+function answerLikeTheRustSideForAFolderWithDeckAndOneImage(cmd: string): unknown {
+  if (cmd === 'plugin:dialog|open') return 'C:\\tmp\\slide-studio-tauri-test\\a\\deck.html';
+  if (cmd === 'plugin:dialog|save') return 'C:\\tmp\\slide-studio-tauri-test\\a\\deck-slideshow.html';
+  if (cmd === 'plugin:fs|read_text_file') return [...new TextEncoder().encode('<html></html>')];
+  if (cmd === 'plugin:fs|read_file') return PNG_BYTES;
+  if (cmd === 'plugin:fs|exists') return true;
+  return null;
+}
 
 const COMMAND_THIS_TEST_SENDS_IN_PLACE_OF_THE_RUST_SIDE = 'plugin:event|emit';
 
@@ -36,13 +56,14 @@ async function loadPlatformFresh() {
   return (await import('./index')).platform;
 }
 
-function startTauriMock(sentCommands = new Set<string>()) {
+function startTauriMock(sentCommands = new Set<string>(), answer: (cmd: string) => unknown = () => null) {
   const calls: { cmd: string; args: unknown }[] = [];
   (globalThis as GlobalWithTauriFlag).isTauri = true;
   mockWindows('main');
   mockIPC(
     (cmd, args) => {
       calls.push({ cmd, args });
+      return answer(cmd);
     },
     { shouldMockEvents: true },
   );
@@ -106,16 +127,16 @@ describe('デスクトップ版が本物の @tauri-apps/api から送るコマ�
 });
 
 describe('デスクトップ版に渡す権限は、platform が送るコマンドの分だけ（src-tauri/capabilities。audit-1 #1）', () => {
-  it('capability は1つで、main ウィンドウに、core:default（パス・画像の読み込み・メニュー・トレイなど）を付けず、listen・unlisten・set_title・destroy だけを許す', () => {
+  it('capability は1つで、main ウィンドウに、表の権限だけを許す（core:default も、fs のまとめた権限やスコープの書き込みも付けない）', () => {
     const capabilities = Object.values(capabilityFiles).map((text) => JSON.parse(text) as { windows: string[]; permissions: string[] });
     expect(capabilities).toHaveLength(1);
     expect(capabilities[0].windows).toEqual(['main']);
     expect([...capabilities[0].permissions].sort()).toEqual(Object.keys(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
   });
 
-  it('タイトル・閉じる前の確認・閉じる・確認を外す、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
+  it('タイトル・閉じる前の確認・閉じる・開く・images/ を読む・画像つきで保存・書き出し、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
     const sentCommands = new Set<string>();
-    startTauriMock(sentCommands);
+    startTauriMock(sentCommands, answerLikeTheRustSideForAFolderWithDeckAndOneImage);
     const platform = await loadPlatformFresh();
     platform.showWindowTitle('deck.html - Slide Studio');
     const stop = platform.guardCloseWhileUnsaved(() => false);
@@ -124,6 +145,23 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
     await flushPromises();
     stop();
     await flushPromises();
+    const opened = await platform.files.openFile();
+    expect(opened?.name).toBe('deck.html');
+    const read = await platform.files.readImageFiles(['images/aaaa.png']);
+    expect(read.problems).toEqual([]);
+    const pngBlob = new Blob([new Uint8Array(PNG_BYTES)], { type: 'image/png' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await platform.files.saveFile('deck.html', false, { 'images/bbbb.png': pngBlob }, async () => '<html></html>', () => true);
+    await platform.files.saveExportedFile('deck-slideshow.html', { description: '発表用 HTML', mimeType: 'text/html', extension: 'html' }, async () => new Blob(['x']));
     expect([...sentCommands].sort()).toEqual(Object.values(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
+  });
+
+  it('images/ をスコープに入れるコマンドには、開いたファイルのパスを渡す', async () => {
+    const calls = startTauriMock(new Set<string>(), answerLikeTheRustSideForAFolderWithDeckAndOneImage);
+    await (await loadPlatformFresh()).files.openFile();
+    expect(calls).toContainEqual({
+      cmd: 'allow_images_folder_next_to',
+      args: { deckPath: 'C:\\tmp\\slide-studio-tauri-test\\a\\deck.html' },
+    });
   });
 });
