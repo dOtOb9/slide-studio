@@ -304,6 +304,22 @@ describe('デスクトップ版の保存', () => {
     expect(Object.keys((await access.readImageFiles([IMG_A])).images)).toEqual([IMG_A]);
   });
 
+  it('images/ をスコープに入れられなくても、もう書ける場所なら images/ に書く（理由はコンソールに出す）', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const desktop = fakeDesktop();
+    desktop.putDeckWithImages('C:\\tmp\\a', []);
+    desktop.openAnswers.push('C:\\tmp\\a\\deck.html');
+    const opener = createDesktopFileAccess(desktop.apis);
+    await opener.openFile();
+    const access = createDesktopFileAccess({ ...desktop.apis, allowImagesFolderNextTo: () => Promise.reject(new Error('denied')) });
+    desktop.openAnswers.push('C:\\tmp\\a\\deck.html');
+    await access.openFile();
+    const saved = await access.saveFile('deck.html', false, { [IMG_A]: pngBlob() }, html, alwaysProceed);
+    expect(saved?.embedded).toBe(false);
+    expect(desktop.files.get('C:\\tmp\\a\\images\\aaaa.png')).toEqual(PNG_BYTES);
+    expect(warn).toHaveBeenCalled();
+  });
+
   it('images/ に書けなければ、画像を HTML に埋め込んで保存し、そのことを返す', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const desktop = fakeDesktop();

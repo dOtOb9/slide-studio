@@ -33,16 +33,16 @@ export function createDesktopFileAccess(apis: DesktopFileApis): FileAccess {
   const suggestedPathNextToOpenedFile = (name: string) =>
     overwriteTargetOutsideModel ? childPath(folderOf(overwriteTargetOutsideModel), name) : name;
 
-  async function letImagesFolderNextToBeReadEvenIfDeckOpensWithoutIt(deckPath: string) {
+  async function widenScopeToImagesFolderNextToButGoOnIfRefused(deckPath: string) {
     try {
       await apis.allowImagesFolderNextTo(deckPath);
     } catch (e) {
-      console.warn('開いたファイルの隣の images/ を読み書きできるようにできませんでした', e);
+      console.warn('ファイルの隣の images/ を読み書きできるようにできませんでした（もう許可されていれば、そのまま読み書きします）', e);
     }
   }
 
   async function writeImageFilesSkippingExistingSinceNameIsContentHash(deckPath: string, images: Record<string, Blob>) {
-    await apis.allowImagesFolderNextTo(deckPath);
+    await widenScopeToImagesFolderNextToButGoOnIfRefused(deckPath);
     const imageDir = imageDirNextTo(deckPath);
     await apis.mkdir(imageDir);
     for (const [path, blob] of Object.entries(images)) {
@@ -66,7 +66,7 @@ export function createDesktopFileAccess(apis: DesktopFileApis): FileAccess {
       const path = await apis.pickFileToOpen(DECK_FILTERS);
       if (!path) return null;
       const html = await apis.readTextFile(path);
-      await letImagesFolderNextToBeReadEvenIfDeckOpensWithoutIt(path);
+      await widenScopeToImagesFolderNextToButGoOnIfRefused(path);
       overwriteTargetOutsideModel = path;
       return { html, name: fileNameOf(path), canReadFolder: false, folderAlreadyGranted: true };
     },
