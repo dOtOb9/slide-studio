@@ -100,49 +100,43 @@ describe('コピー・切り取り（copy・cut の出来事）', () => {
     expect(data.written[CLIPBOARD_MARK_TYPE]).toBe(clipboardTokenOf(model));
   });
 
-  it('何も選んでいなければ、ブラウザのふつうのコピーのまま', () => {
-    model = update(model, { type: 'ElementSelected', id: null });
+  type TargetOfEvent = HTMLElement;
+
+  const USER_IS_COPYING_SOMETHING_ELSE_SO_BROWSER_KEEPS_CLIPBOARD: Record<string, () => TargetOfEvent> = {
+    '何も選んでいない': () => {
+      model = update(model, { type: 'ElementSelected', id: null });
+      return body;
+    },
+    '入力欄の中': () => body.appendChild(document.createElement('input')),
+    'textarea の中': () => body.appendChild(document.createElement('textarea')),
+    'contentEditable の中': () => {
+      const editable = document.createElement('div');
+      Object.defineProperty(editable, 'isContentEditable', { value: true });
+      return body.appendChild(editable);
+    },
+    'スライドの文字の編集中': () => {
+      model = update(model, { type: 'EditRequested', id: model.deck.slides[SLIDE_WITH_FOUR_ELEMENTS].elements[0].id });
+      return body;
+    },
+    '要素を選んだまま、スライドの外の文字をドラッグで選んでいる（audit-1 #1）': () => {
+      const staticText = document.createElement('p');
+      staticText.textContent = 'プラグインの説明';
+      body.append(staticText);
+      getSelection()!.selectAllChildren(staticText);
+      return staticText;
+    },
+  };
+
+  it.each(Object.entries(USER_IS_COPYING_SOMETHING_ELSE_SO_BROWSER_KEEPS_CLIPBOARD).flatMap(([state, arrange]) =>
+    (['copy', 'cut'] as const).map((type) => [state, type, arrange] as const),
+  ))('%s ときの %s は、ブラウザのふつうの動きのまま（クリップボードに印を書かず、Model も変えない）', (_state, type, arrange) => {
+    const target = arrange();
+    const before = model;
     const data = clipboardStubSinceJsdomHasNone();
-    const e = fire('copy', body, data);
+    const e = fire(type, target, data);
     expect(e.defaultPrevented).toBe(false);
     expect(data.written).toEqual({});
-    expect(clipboardTokenOf(model)).toBeNull();
-  });
-
-  it('入力欄・テキストの編集中は、ブラウザのふつうのコピー・切り取りのまま', () => {
-    const input = document.createElement('input');
-    const textarea = document.createElement('textarea');
-    const editable = document.createElement('div');
-    Object.defineProperty(editable, 'isContentEditable', { value: true });
-    body.append(input, textarea, editable);
-    for (const target of [input, textarea, editable]) {
-      for (const type of ['copy', 'cut'] as const) {
-        const before = model;
-        const e = fire(type, target, clipboardStubSinceJsdomHasNone());
-        expect(e.defaultPrevented).toBe(false);
-        expect(model).toBe(before);
-      }
-    }
-    model = update(model, { type: 'EditRequested', id: model.deck.slides[SLIDE_WITH_FOUR_ELEMENTS].elements[0].id });
-    const editing = model;
-    expect(fire('copy', body, clipboardStubSinceJsdomHasNone()).defaultPrevented).toBe(false);
-    expect(fire('cut', body, clipboardStubSinceJsdomHasNone()).defaultPrevented).toBe(false);
-    expect(model).toBe(editing);
-  });
-
-  it('要素を選んだまま画面の文字をドラッグで選んで Ctrl+C・Ctrl+X を押すと、ブラウザのふつうのコピーのまま（クリップボードを印で上書きしない。audit-1 #1）', () => {
-    const staticText = document.createElement('p');
-    staticText.textContent = 'プラグインの説明';
-    body.append(staticText);
-    getSelection()!.selectAllChildren(staticText);
-    for (const type of ['copy', 'cut'] as const) {
-      const before = model;
-      const data = clipboardStubSinceJsdomHasNone();
-      const e = fire(type, staticText, data);
-      expect(e.defaultPrevented).toBe(false);
-      expect(data.written).toEqual({});
-      expect(model).toBe(before);
-    }
+    expect(model).toBe(before);
   });
 
   it('文字の選択がスライドの描かれている所の中なら、要素のコピーのまま', () => {
