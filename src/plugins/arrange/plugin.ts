@@ -7,9 +7,9 @@ export type { ArrangeMsg };
 
 export const arrange: Plugin<ArrangeMsg> = {
   name: 'arrange',
-  apiVersion: '1.0',
+  apiVersion: '1.6',
   title: '配置',
-  description: '選んだ要素をスライドの端や中央にそろえる',
+  description: '選んだ要素をスライドの端や中央にそろえ、重なり順を変える',
   update: updateArrange,
   toolbar: reactView(ArrangeToolbar),
 };
