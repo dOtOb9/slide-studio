@@ -156,6 +156,8 @@ Step 6 では「外部プラグインの title が文字列でない」「update
 | `table/Inserted` の `rows`・`cols` | 表の挿入の部品（外部プラグインの部品からも送れる） | `plugins/table/update.ts` の `isWholeCountFromOneTo`（数でない・整数でない・1 〜 8（`MAX_ROWS` / `MAX_COLS`）の外 → 何もしない）。テストは `table.test.ts` |
 | `shapes/Inserted` の `shape` | 図形の挿入の部品（外部プラグインの部品からも送れる） | `plugins/shapes/update.ts` の `isKnownShape`（文字列で、`TEMPLATES` に自分のキーとしてあるときだけ挿入する。`toString` など継承したキーは通さない。ほかは何もしない）。テストは `shapes.test.ts` |
 | `arrange/Aligned` の `edge` | 配置の部品（外部プラグインの部品からも送れる） | `plugins/arrange/update.ts` の `alignedPosition`（`left` `center` `right` `top` `middle` `bottom` のほかの向き → `null` を返し、何もしない）。テストは `arrange.test.ts` |
+| `arrange/Restacked` の `to` | 配置の部品（外部プラグインの部品からも送れる） | `plugins/arrange/update.ts` の `restackedIndex`（`front` `forward` `backward` `back` のほかの値 → `null` を返し、何もしない。`toString` などの文字列・数・オブジェクトも同じ）。テストは `arrange.test.ts` |
+| `search/*` の `query`・`replacement` | 検索と置換の部品（外部プラグインの部品からも送れる） | `plugins/search/update.ts` の `isSearchText`（空でない文字列。外れたら3つの Msg のどれも何もしない）と `isReplacementText`（文字列。空も可。外れたら `search/Replaced`・`search/AllReplaced` は何もしない）。知らない type も何もしない。テストは `search.test.ts`（「外から来る値（部品が送る Msg の文字）」） |
 | `format/*` の色・大きさ・揃え | 書式の部品（外部プラグインの部品からも送れる） | `plugins/format/update.ts` の `isHexColorOrClear`（`#rrggbb` か `null`）・`isFontSizeOrClear`（1 〜 1000 の整数か `null`）・`TEXT_ALIGNS`（`left` `center` `right` だけ）。`format/Toggled` の `style` と `format/ColorSet` の `target` も知っている値だけを受ける。どれも外れたら何もしない（`restyled` が `null` を返す）。テストは `format.test.ts` |
 
 **残している穴**: 部品が土台の Msg（`Undo` など）を dispatch したとき、type の形は確かめるが、中身（`DeckLoaded` の deck など）は確かめない。
@@ -221,6 +223,10 @@ store とのつなぎは `reactView` と `PluginSlot`（ctx）が受け持つ。
    - 文字を入れられる要素では、文字を打って、その文字が要素の輪郭の内側に見えることを確かめる。スクリーンショットに加えて、
      Shadow DOM の `elementsFromPoint` などで、文字の範囲（`Range.getBoundingClientRect()` など）の四隅がその要素に当たるかを調べる。
    - 挿入した直後の選択枠（`model.boxes` の測った大きさ）が、テンプレートの大きさと同じであることを確かめる。
+   - 文字を入れられる要素では、文字の途中を太字にした文字（Ctrl+B）と、書式付きの文字を貼り付けたとき、複数行の文字でも、描いた結果を確かめる（PR #28 の再発防止）。
+   - 浮かぶパネル（ポップオーバー）を足したら、幅 1280・1100 と狭い幅（例: 400）で開き、`document.documentElement.scrollWidth` が `innerWidth` を超えないこと
+     （横スクロールが出ないこと）と、中のボタンや入力欄が窓の中に見えることを、`page.screenshot` と寸法を測って確かめる。
+     ほかの浮かぶパネル（プラグインの一覧など）と一緒に開いたときに、互いに隠さないことも見る（PR #29 の再発防止）。
 
 ### 土台を触ってよいとき
 
