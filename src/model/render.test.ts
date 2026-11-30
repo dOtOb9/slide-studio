@@ -115,6 +115,36 @@ describe('ファイルに書かれた --el-w / --el-h（外から来る値）', 
     expect(renderedStyle(deck, 'free')).toBe('left:0px; top:0px; /**/--el-w:10px; --el\\-h:20px; color:red');
   });
 
+  const SIZED = 'left:0px; top:0px; width:360px; height:300px';
+  const BASE_VARIABLES = '--el-w:360px !important; --el-h:300px !important';
+  const sizedWith = (style: string) => renderedStyle(deckWith([element('tri', { rect: { x: 0, y: 0, w: 360, h: 300 }, style })]), 'tri');
+
+  it.each([
+    ['閉じていないコメント', '--el\\-w:10px !important; color:red; /*', `${SIZED}; --el\\-w:10px !important; color:red; /**/; ${BASE_VARIABLES}`],
+    ['閉じていない括弧（引用符の無い url）', 'color:red; background:url(a', `${SIZED}; color:red; background:url(a); ${BASE_VARIABLES}`],
+    ['閉じていない引用符', 'color:red; --x:"a', `${SIZED}; color:red; --x:"a"; ${BASE_VARIABLES}`],
+    ['末尾の \\', 'color:red\\', `${SIZED}; color:red\\\n; ${BASE_VARIABLES}`],
+    ['引用符の中の末尾の \\（入力の終わりでは無視される）', 'color:red; --x:"a\\', `${SIZED}; color:red; --x:"a"; ${BASE_VARIABLES}`],
+    ['括弧と引用符が重なって閉じていない', 'color:red; --x:f([{"a', `${SIZED}; color:red; --x:f([{"a"}]); ${BASE_VARIABLES}`],
+    ['引用符の無い url の中の /* はコメントでない', 'background:url(a/*b', `${SIZED}; background:url(a/*b); ${BASE_VARIABLES}`],
+  ])('style の末尾が途中で切れていても（%s）、入力の終わりで CSS が閉じるのと同じに閉じてから土台の変数を足す', (_case, written, expected) => {
+    expect(sizedWith(written)).toBe(expected);
+  });
+
+  it('閉じている style は、閉じる文字を足さずに今までどおり描く', () => {
+    const written = 'background:url("a;b") ; content:"x\\"y"; --x:f([{a}]) /* ; --el-w:1px */';
+    expect(sizedWith(written)).toBe(`${SIZED}; ${written}; ${BASE_VARIABLES}`);
+  });
+
+  it('コメントの中の ; と --el-w で宣言を切り違えない（コメントを壊さない）', () => {
+    expect(sizedWith('color:red /* ; --el-w:1px */')).toBe(`${SIZED}; color:red /* ; --el-w:1px */; ${BASE_VARIABLES}`);
+  });
+
+  it('大きさの無い要素では閉じる文字も足さない（後ろに何も足さないので、今までどおり入力の終わりで閉じる）', () => {
+    const deck = deckWith([element('free', { rect: { x: 0, y: 0 }, style: 'color:red; /*' })]);
+    expect(renderedStyle(deck, 'free')).toBe('left:0px; top:0px; color:red; /*');
+  });
+
   it('レイアウトのプレースホルダーに書かれたものも捨てる', () => {
     const deck = deckWith([element('body', { ph: 'body', rect: {} })], '--el-h:1px; font-size:40px');
     expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1680px; height:740px; font-size:40px; --el-w:1680px !important; --el-h:740px !important');
