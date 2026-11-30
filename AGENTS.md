@@ -89,6 +89,17 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
     外部プラグインもアプリと同じ権限で動くため。audit-1 #1）。足したら `platform/index.test.ts` の「権限 → 許すコマンド」の表も直す
     （capability と表が違う、または platform が表に無いコマンドを送ると、テストが落ちる）。
     Rust 側（`src-tauri/src/`）にはロジックを書かない（テストと TEA の流れを Web 側に保つため）。
+    例外は権限の境目だけ: `allow_images_folder_next_to` は、ダイアログで選ばれて fs のスコープに入ったファイルの隣の `images/` だけをスコープに足す
+    （渡されたパスがスコープに無い・相対・`.` や `..` を含むなら断る）。外部プラグインも同じ権限で動くので、この確かめは Web 側ではなく Rust 側に置く。
+    fs のスコープは capability に書かない（選んだファイルと、その隣の `images/` だけが実行時に入る。次に起動したときは空から）。
+    - **ファイルの読み書きの分け方**: `io/fileAccess.ts` の `FileAccess`（`openFile`・`requestFolder`・`readImageFiles`・`saveFile`・`saveExportedFile`）を
+      ブラウザ版（`io/file.browser.ts`。File System Access API）とデスクトップ版（`platform/desktopFiles.ts`。dialog・fs プラグイン）が実装し、
+      `platform.files` として渡す。`io/file.ts` はその関数を同じ名前で出すだけで、`io/commands.ts` はどちらかを知らない。
+      デスクトップ版は本物の API を `platform/desktopFileApis.ts` に閉じ込め、`createDesktopFileAccess(apis)` に偽物を渡してテストする（`desktopFiles.test.ts`。偽物の fs はスコープを守る）。
+      デスクトップ版は開いたファイルの隣の `images/` を最初から読むので、`canReadFolder: false`・`folderAlreadyGranted: true` を返す（`canReadFolder` は「フォルダへのアクセスのボタンを出すか」に使われている）。
+    - **確かめる・知らせる**は `platform.ask`・`platform.tell`（どちらも Promise）を await する。`window.confirm`・`window.alert` を io・platform で使わない。
+      dialog プラグインを登録すると `window.confirm` が async に差し替わり、Promise（常に真）が返って `!window.confirm(...)` が素通りになるため。
+      `saveFile` の `proceed` も Promise を返す。
 
 ファイル形式の仕様は README.md を参照。
 
