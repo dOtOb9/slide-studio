@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVERY_OCCURRENCE, occurrencesInHtml, occurrencesInText, replacedInHtml, replacedInText } from './text';
+import { EVERY_OCCURRENCE, occurrencesInHtml, occurrencesInText, readsBackAsTheSameMarkup, replacedInHtml, replacedInText } from './text';
 
 describe('occurrencesInText', () => {
   it('左から重ならずに数え、大文字と小文字を区別する', () => {
@@ -131,4 +131,16 @@ describe('文字として見えない・そのまま書き出される要素（a
       expect(replacedInHtml(tag, html, 'cat', 'dog', EVERY_OCCURRENCE).html).toBe(html);
     });
   }
+});
+
+describe('readsBackAsTheSameMarkup（置き換えた後の html を読み直して確かめる。audit-1 #1 の再発防止）', () => {
+  it('ふつうの html と、エスケープした文字は同じ形で読み直せる', () => {
+    expect(readsBackAsTheSameMarkup('div', 'a &lt;i&gt;x&lt;/i&gt; <b class="c">&amp;</b>')).toBe(true);
+    expect(readsBackAsTheSameMarkup('svg', '<path d="M0 0"></path><text>&lt;x&gt;</text>')).toBe(true);
+  });
+
+  it('そのまま書き出された文字が要素になる html は、読み直すと形が変わるので見分けられる', () => {
+    expect(readsBackAsTheSameMarkup('div', '<xmp></xmp><i>x</i></xmp>')).toBe(false);
+    expect(readsBackAsTheSameMarkup('div', '<noembed></noembed><i>x</i></noembed>')).toBe(false);
+  });
 });

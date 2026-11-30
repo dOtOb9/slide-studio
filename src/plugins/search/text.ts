@@ -113,5 +113,14 @@ export function replacedInHtml(
     count += replaced.count;
   });
   if (count === 0) return { html, count };
-  return { html: host.innerHTML.trim(), count };
+  const written = host.innerHTML.trim();
+  if (!readsBackAsTheSameMarkup(tag, written)) {
+    console.error('置き換えた後の html を読み直すと形が変わるので、置き換えませんでした', { tag, html, replacement });
+    return { html, count: 0 };
+  }
+  return { html: written, count };
+}
+
+export function readsBackAsTheSameMarkup(tag: string, written: string): boolean {
+  return parsedInside(tag, written).innerHTML.trim() === written;
 }
