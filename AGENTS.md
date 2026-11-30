@@ -140,6 +140,10 @@ Step 6 では「外部プラグインの title が文字列でない」「update
 | `images/Inserted` の `images` | 画像の挿入の部品（外部プラグインの部品からも送れる） | `plugins/images/update.ts` の `acceptInsertions`（配列でない → 何もしない。パスが `isImagePath` を通らない・中身が `Model.images` に無い・大きさが正の有限な数でない項目は捨ててコンソールへ） |
 | プラグインの書き出しの形式 | Plugin の `exporters` の各欄、`export` の戻り値 | `plugins/host.ts` の `validateExporters`（配列でない・欄の形が違う・id が重なる → プラグインごと登録しない。欄ごとのテストは `host.test.ts` の `badValueForEveryExporterFieldOrTypeError`。icon の SVG の中身までは確かめない）、`runExporter`（例外・Blob でない値は理由付きで断り、`io/commands.ts` の `exportDeck` が画面に出す） |
 | `updateElement` の `style`・`moveElement` の位置 | プラグイン（外部プラグインも `api` から呼べる） | `model/commands.ts` の `styleFromPatch`（文字列でない → 無視して今の style のまま。`left` `top` `width` `height` の宣言は捨てる。CSS として正しいか・ほかの宣言は確かめない）と `moveElement`（整数でない・範囲外 → 何もしない）。テストは `commands.test.ts` |
+| `table/Inserted` の `rows`・`cols` | 表の挿入の部品（外部プラグインの部品からも送れる） | `plugins/table/update.ts` の `isWholeCountFromOneTo`（数でない・整数でない・1 〜 8（`MAX_ROWS` / `MAX_COLS`）の外 → 何もしない）。テストは `table.test.ts` |
+| `shapes/Inserted` の `shape` | 図形の挿入の部品（外部プラグインの部品からも送れる） | `plugins/shapes/update.ts` の `isKnownShape`（文字列で、`TEMPLATES` に自分のキーとしてあるときだけ挿入する。`toString` など継承したキーは通さない。ほかは何もしない）。テストは `shapes.test.ts` |
+| `arrange/Aligned` の `edge` | 配置の部品（外部プラグインの部品からも送れる） | `plugins/arrange/update.ts` の `alignedPosition`（`left` `center` `right` `top` `middle` `bottom` のほかの向き → `null` を返し、何もしない）。テストは `arrange.test.ts` |
+| `format/*` の色・大きさ・揃え | 書式の部品（外部プラグインの部品からも送れる） | `plugins/format/update.ts` の `isHexColorOrClear`（`#rrggbb` か `null`）・`isFontSizeOrClear`（1 〜 1000 の整数か `null`）・`TEXT_ALIGNS`（`left` `center` `right` だけ）。`format/Toggled` の `style` と `format/ColorSet` の `target` も知っている値だけを受ける。どれも外れたら何もしない（`restyled` が `null` を返す）。テストは `format.test.ts` |
 
 **残している穴**: 部品が土台の Msg（`Undo` など）を dispatch したとき、type の形は確かめるが、中身（`DeckLoaded` の deck など）は確かめない。
 外部プラグインは「信頼できるものだけを入れる」前提なのでここまでにしている。
@@ -199,6 +203,11 @@ store とのつなぎは `reactView` と `PluginSlot`（ctx）が受け持つ。
    手本は `plugins/shapes/shapes.test.ts`。
 7. **ブラウザで確認する**（下記「ブラウザでの動作確認」）。部品を足したなら、少なくともボタンを押して Model が期待どおり変わることと、
    プラグインの一覧で無効→有効にしても部品が動くことを見る。
+   要素の見た目を作る・変える（`style`・`clip-path`・SVG など）なら、Model だけでなく**描いた結果**も確かめる（PR #23 の再発防止。
+   三角形・星・吹き出しに入れた文字が図形の外に出て `clip-path` に切られ、見えなかった。shapes-more audit-1 #1）:
+   - 文字を入れられる要素では、文字を打って、その文字が要素の輪郭の内側に見えることを確かめる。スクリーンショットに加えて、
+     Shadow DOM の `elementsFromPoint` などで、文字の範囲（`Range.getBoundingClientRect()` など）の四隅がその要素に当たるかを調べる。
+   - 挿入した直後の選択枠（`model.boxes` の測った大きさ）が、テンプレートの大きさと同じであることを確かめる。
 
 ### 土台を触ってよいとき
 
@@ -246,6 +255,15 @@ msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<一時ディ
 `page.addInitScript` で `showOpenFilePicker` / `showSaveFilePicker` / `showDirectoryPicker` を、`navigator.storage.getDirectory()`（OPFS）で作った
 本物のハンドルを返す関数に差し替える。差し替えはアプリのスクリプトより先に入れる（`io/file.ts` の `canWriteImageFiles` などは読み込んだときに決まるため）。
 `alert` / `confirm` は `page.on('dialog')` で受ける（または同じ addInitScript で差し替える）。スクリプトは一時ディレクトリに置き、リポジトリには入れない。
+
+オーナーの画面とファイルを守るための約束（並列の作業で起きた事故の再発防止）:
+- **スクリーンショットは、ヘッドレスのページ（`page.screenshot`）かアプリのウィンドウだけを撮る。** 画面全体は撮らない（オーナーの画面が写る）。
+- **デスクトップ版（`npm run tauri dev`）で、ネイティブの保存・開くの画面を自動で操作しない。** 確かめに使うファイルは、決めた試しのフォルダ
+  （例: `C:\tmp\slide-studio-tauri-test\`）だけに置く。オーナーのフォルダ（ドキュメント・OneDrive・デスクトップなど）には触れない。
+- **並列の作業役は、一時ファイル（コミットメッセージ・Edge の `--user-data-dir`・確かめのスクリプトなど）を自分専用のフォルダに置く。**
+  ほかの作業役と同じ名前のファイルやプロファイルを使うと、互いに上書きする。
+- **並列の作業役は、自分の worktree の絶対パスだけで読み書きする。** main のチェックアウト（`C:\workspace\slide-studio`）やほかの worktree には書かない
+  （相対パスや、別のチェックアウトを指すパスで書くと、ほかの作業を壊す）。
 
 ## 役割（オーナーの決定 2026-11-17）
 
