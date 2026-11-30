@@ -19,8 +19,15 @@ function hasImageFile(data: DataTransfer): boolean {
 export function listenCopyCutPaste(ctx: PluginContext, newToken: () => string = () => crypto.randomUUID()): () => void {
   const leaveToBrowser = (e: ClipboardEvent) => ctx.getModel().editingId !== null || isTextTarget(e.target) || !e.clipboardData;
 
+  const userSelectedTextOutsideSlides = () => {
+    const selection = getSelection();
+    const area = ctx.slideArea();
+    const insideSlideArea = !!area && !!selection?.anchorNode && area.contains(selection.anchorNode);
+    return !!selection && !selection.isCollapsed && !insideSlideArea;
+  };
+
   const copyOrCut = (type: 'clipboard/Copied' | 'clipboard/Cut') => (e: ClipboardEvent) => {
-    if (leaveToBrowser(e)) return;
+    if (leaveToBrowser(e) || userSelectedTextOutsideSlides()) return;
     const token = newToken();
     const msg: ClipboardMsg = { type, token };
     ctx.dispatch(msg);

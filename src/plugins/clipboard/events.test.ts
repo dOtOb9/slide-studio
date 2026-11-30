@@ -51,13 +51,14 @@ function circleSelected(): Model {
 }
 
 let model: Model;
+let slideArea: HTMLElement | null = null;
 const ctx: PluginContext = {
   getModel: () => model,
   dispatch: (msg: Msg) => {
     model = update(model, msg);
   },
   subscribe: () => () => {},
-  slideArea: () => null,
+  slideArea: () => slideArea,
 };
 
 let tokens = 0;
@@ -69,6 +70,7 @@ let body: HTMLElement;
 
 beforeEach(() => {
   model = circleSelected();
+  slideArea = null;
   body = document.createElement('div');
   document.body.append(body);
   stop = listenCopyCutPaste(ctx, nextToken);
@@ -76,6 +78,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
+  getSelection()?.removeAllRanges();
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
@@ -125,6 +128,34 @@ describe('コピー・切り取り（copy・cut の出来事）', () => {
     expect(fire('copy', body, clipboardStubSinceJsdomHasNone()).defaultPrevented).toBe(false);
     expect(fire('cut', body, clipboardStubSinceJsdomHasNone()).defaultPrevented).toBe(false);
     expect(model).toBe(editing);
+  });
+
+  it('要素を選んだまま画面の文字をドラッグで選んで Ctrl+C・Ctrl+X を押すと、ブラウザのふつうのコピーのまま（クリップボードを印で上書きしない。audit-1 #1）', () => {
+    const staticText = document.createElement('p');
+    staticText.textContent = 'プラグインの説明';
+    body.append(staticText);
+    getSelection()!.selectAllChildren(staticText);
+    for (const type of ['copy', 'cut'] as const) {
+      const before = model;
+      const data = clipboardStubSinceJsdomHasNone();
+      const e = fire(type, staticText, data);
+      expect(e.defaultPrevented).toBe(false);
+      expect(data.written).toEqual({});
+      expect(model).toBe(before);
+    }
+  });
+
+  it('文字の選択がスライドの描かれている所の中なら、要素のコピーのまま', () => {
+    slideArea = document.createElement('main');
+    const textInSlide = document.createElement('p');
+    textInSlide.textContent = 'スライドの文字';
+    slideArea.append(textInSlide);
+    body.append(slideArea);
+    getSelection()!.selectAllChildren(textInSlide);
+    const data = clipboardStubSinceJsdomHasNone();
+    const e = fire('copy', body, data);
+    expect(e.defaultPrevented).toBe(true);
+    expect(data.written[CLIPBOARD_MARK_TYPE]).toBe(clipboardTokenOf(model));
   });
 
   it('クリップボードの中身が渡ってこない出来事は無視する', () => {
