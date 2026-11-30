@@ -1,5 +1,5 @@
 import type { FileAccess, ImageFilesRead } from '../io/fileAccess';
-import { checkImageFile, IMAGE_DIR, mimeTypeOf, type SaveDestination } from '../model/images';
+import { checkImageFile, IMAGE_DIR, mimeTypeOf, tooLargeImageReason, type SaveDestination } from '../model/images';
 import { childPath, fileNameOf, folderOf } from './desktopPaths';
 
 export interface DialogFilter {
@@ -13,6 +13,7 @@ export interface DesktopFileApis {
   allowImagesFolderNextTo(deckPath: string): Promise<void>;
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, text: string): Promise<void>;
+  fileSize(path: string): Promise<number>;
   readFile(path: string): Promise<Uint8Array>;
   writeFile(path: string, bytes: Uint8Array): Promise<void>;
   mkdir(path: string): Promise<void>;
@@ -55,6 +56,8 @@ export function createDesktopFileAccess(apis: DesktopFileApis): FileAccess {
   async function readOneImage(imageDir: string, path: string): Promise<{ image: File } | { problem: string }> {
     const filePath = childPath(imageDir, fileNameInImageDir(path));
     if (!(await apis.exists(filePath))) return { problem: `${path}: 見つかりません` };
+    const tooLargeToCarryOverIpc = tooLargeImageReason(await apis.fileSize(filePath));
+    if (tooLargeToCarryOverIpc) return { problem: `${path}: ${tooLargeToCarryOverIpc}` };
     const bytes = await apis.readFile(filePath);
     const image = new File([new Uint8Array(bytes)], fileNameInImageDir(path), { type: mimeTypeOf(path) ?? '' });
     const problem = checkImageFile(image);

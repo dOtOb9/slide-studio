@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SaveDestination } from '../model/images';
+import { MAX_IMAGE_BYTES, type SaveDestination } from '../model/images';
 import { createDesktopFileAccess, type DesktopFileApis, type DialogFilter } from './desktopFiles';
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -51,6 +51,12 @@ function fakeDesktop() {
       forbidUnlessAllowed(path);
       files.set(path, new TextEncoder().encode(text));
       log.push(`write ${path}`);
+    },
+    fileSize: async (path) => {
+      forbidUnlessAllowed(path);
+      const bytes = files.get(path);
+      if (!bytes) throw new Error(`not found: ${path}`);
+      return bytes.length;
     },
     readFile: async (path) => {
       forbidUnlessAllowed(path);
@@ -181,6 +187,30 @@ describe('デスクトップ版の images/ の読み込み', () => {
     const result = await access.readImageFiles([IMG_A]);
     expect(result.images).toEqual({});
     expect(result.problems).toEqual([`${IMG_A}: 空のファイルです`]);
+  });
+
+  it('50MB を超える images/ のファイルは、ブラウザ版と同じく中身を読まずに理由を返す（大きなファイルを IPC で丸ごと運ばない。audit-1 #1）', async () => {
+    const desktop = fakeDesktop();
+    desktop.putDeckWithImages('C:\\tmp\\a', ['huge.png', 'aaaa.png']);
+    const readFile = vi.fn(desktop.apis.readFile);
+    const sizeLooksHugeWithoutAllocating50MB = async (path: string) =>
+      path.endsWith('huge.png') ? MAX_IMAGE_BYTES + 1 : desktop.apis.fileSize(path);
+    const access = createDesktopFileAccess({ ...desktop.apis, readFile, fileSize: sizeLooksHugeWithoutAllocating50MB });
+    desktop.openAnswers.push('C:\\tmp\\a\\deck.html');
+    await access.openFile();
+    const result = await access.readImageFiles(['images/huge.png', IMG_A]);
+    expect(Object.keys(result.images)).toEqual([IMG_A]);
+    expect(result.problems).toEqual(['images/huge.png: 大きすぎます（50MB まで）']);
+    expect(readFile.mock.calls.map(([path]) => path)).toEqual(['C:\\tmp\\a\\images\\aaaa.png']);
+  });
+
+  it('ちょうど 50MB までは読む', async () => {
+    const desktop = fakeDesktop();
+    desktop.putDeckWithImages('C:\\tmp\\a', ['aaaa.png']);
+    const access = createDesktopFileAccess({ ...desktop.apis, fileSize: async () => MAX_IMAGE_BYTES });
+    desktop.openAnswers.push('C:\\tmp\\a\\deck.html');
+    await access.openFile();
+    expect(Object.keys((await access.readImageFiles([IMG_A])).images)).toEqual([IMG_A]);
   });
 
   it('何も開いていない・読む画像が無いときは何も読まない', async () => {

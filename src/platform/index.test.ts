@@ -20,6 +20,7 @@ const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
   'dialog:allow-message': 'plugin:dialog|message',
   'fs:allow-read-text-file': 'plugin:fs|read_text_file',
   'fs:allow-write-text-file': 'plugin:fs|write_text_file',
+  'fs:allow-stat': 'plugin:fs|stat',
   'fs:allow-read-file': 'plugin:fs|read_file',
   'fs:allow-write-file': 'plugin:fs|write_file',
   'fs:allow-mkdir': 'plugin:fs|mkdir',
@@ -33,6 +34,7 @@ function answerLikeTheRustSideForAFolderWithDeckAndOneImage(cmd: string): unknow
   if (cmd === 'plugin:dialog|open') return 'C:\\tmp\\slide-studio-tauri-test\\a\\deck.html';
   if (cmd === 'plugin:dialog|save') return 'C:\\tmp\\slide-studio-tauri-test\\a\\deck-slideshow.html';
   if (cmd === 'plugin:fs|read_text_file') return [...new TextEncoder().encode('<html></html>')];
+  if (cmd === 'plugin:fs|stat') return { isFile: true, isDirectory: false, isSymlink: false, size: PNG_BYTES.length, mtime: null, atime: null, birthtime: null, readonly: false };
   if (cmd === 'plugin:fs|read_file') return PNG_BYTES;
   if (cmd === 'plugin:fs|exists') return true;
   return null;
