@@ -127,6 +127,17 @@ describe('ファイルに書かれた --el-w / --el-h（外から来る値）', 
     ['引用符の中の末尾の \\（入力の終わりでは無視される）', 'color:red; --x:"a\\', `${SIZED}; color:red; --x:"a"; ${BASE_VARIABLES}`],
     ['括弧と引用符が重なって閉じていない', 'color:red; --x:f([{"a', `${SIZED}; color:red; --x:f([{"a"}]); ${BASE_VARIABLES}`],
     ['引用符の無い url の中の /* はコメントでない', 'background:url(a/*b', `${SIZED}; background:url(a/*b); ${BASE_VARIABLES}`],
+    ['@url( は at-keyword とただの括弧で、中の引用符は文字列', '--el\\-w:1px !important; --x:@url(a"b', `${SIZED}; --el\\-w:1px !important; --x:@url(a"b"); ${BASE_VARIABLES}`],
+    ['#url( は hash とただの括弧で、中の引用符は文字列', '--el\\-w:1px !important; --x:#url(a"b', `${SIZED}; --el\\-w:1px !important; --x:#url(a"b"); ${BASE_VARIABLES}`],
+    ['エスケープの直後の URL( は名前の続き（;URL という関数）で、中の引用符は文字列', '--el\\-w:1px !important; --x:\\;URL(a"b', `${SIZED}; --el\\-w:1px !important; --x:\\;URL(a"b"); ${BASE_VARIABLES}`],
+    ['-url( は -url という関数で url でない', '--x:-url(a"b', `${SIZED}; --x:-url(a"b"); ${BASE_VARIABLES}`],
+    ['1url( は単位が url の数で url でない', '--x:1url(a"b', `${SIZED}; --x:1url(a"b"); ${BASE_VARIABLES}`],
+    ['エスケープで書いた \\75rl( は url で、中の引用符は文字列でない', '--el\\-w:1px !important; --x:\\75rl(a"b', `${SIZED}; --el\\-w:1px !important; --x:\\75rl(a"b); ${BASE_VARIABLES}`],
+    ['空白で終わる 16 進のエスケープ \\75 rl( も url', '--x:\\75 rl(a"b', `${SIZED}; --x:\\75 rl(a"b); ${BASE_VARIABLES}`],
+    ['<!-- の直後の URL( は url（<!-- は名前でなく1つの印）', '--el\\-w:1px !important; --x:<!--URL(a"b', `${SIZED}; --el\\-w:1px !important; --x:<!--URL(a"b); ${BASE_VARIABLES}`],
+    ['引用符の中の 16 進のエスケープの後ろの空白（改行の \\f）はエスケープの一部で、引用符は終わらない', '--el\\-w:1px !important; --x:"\\a1\fb', `${SIZED}; --el\\-w:1px !important; --x:"\\a1\fb"; ${BASE_VARIABLES}`],
+    ['引用符の中の \\ と改行は行の続きで、引用符は終わらない', '--el\\-w:1px !important; --x:"a\\\nb', `${SIZED}; --el\\-w:1px !important; --x:"a\\\nb"; ${BASE_VARIABLES}`],
+    ['% の直後の url( は url', '--x:5%url(a"b', `${SIZED}; --x:5%url(a"b); ${BASE_VARIABLES}`],
   ])('style の末尾が途中で切れていても（%s）、入力の終わりで CSS が閉じるのと同じに閉じてから土台の変数を足す', (_case, written, expected) => {
     expect(sizedWith(written)).toBe(expected);
   });

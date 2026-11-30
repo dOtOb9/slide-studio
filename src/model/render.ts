@@ -39,8 +39,15 @@ function declaresSizeVariableOwnedByRenderer(declaration: string): boolean {
 
 const BRACKET_CLOSERS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}' };
 const CSS_NEWLINES: ReadonlySet<string> = new Set(['\n', '\r', '\f']);
-const URL_FUNCTION_NAME_JUST_BEFORE_PAREN = /(^|[^\w\\-])url$/i;
-const QUOTE_OR_END_AFTER_SPACES = /^\s*(["']|$)/;
+const QUOTE_AFTER_CSS_WHITESPACE_MAKES_URL_AN_ORDINARY_FUNCTION = /^[ \t\n\r\f]*["']/;
+const CSS_HEX_DIGIT = /^[0-9a-fA-F]$/;
+const CSS_WHITESPACE: ReadonlySet<string> = new Set([' ', '\t', '\n', '\r', '\f']);
+const MAX_HEX_DIGITS_IN_CSS_ESCAPE = 6;
+const LARGEST_UNICODE_CODE_POINT = 0x10ffff;
+const REPLACEMENT_CHARACTER = '�';
+const FIRST_NON_ASCII_CODE = 0x80;
+const CDO_TOKEN_THAT_ENDS_A_NAME_BEFORE_IT_AND_STARTS_NONE = '<!--';
+const PREFIXES_THAT_MAKE_A_NAME_AN_AT_KEYWORD_OR_HASH: ReadonlySet<string> = new Set(['@', '#']);
 
 interface InlineStyleScan {
   declarations: string[];
@@ -50,8 +57,63 @@ interface InlineStyleScan {
   closersOfOpenBrackets: string[];
 }
 
-function startsUnquotedUrl(declarationSoFar: string, rest: string): boolean {
-  return URL_FUNCTION_NAME_JUST_BEFORE_PAREN.test(declarationSoFar) && !QUOTE_OR_END_AFTER_SPACES.test(rest);
+interface NameRun {
+  unescaped: string;
+  isAtKeywordOrHash: boolean;
+}
+
+interface CssEscape {
+  raw: string;
+  unescaped: string;
+}
+
+function isCssNameChar(ch: string): boolean {
+  return /^[A-Za-z0-9_-]$/.test(ch) || ch.charCodeAt(0) >= FIRST_NON_ASCII_CODE;
+}
+
+function codePointFromHex(hex: string): string {
+  const code = parseInt(hex, 16);
+  const isSurrogate = code >= 0xd800 && code <= 0xdfff;
+  return code === 0 || isSurrogate || code > LARGEST_UNICODE_CODE_POINT ? REPLACEMENT_CHARACTER : String.fromCodePoint(code);
+}
+
+function validCssEscapeAt(style: string, backslashIndex: number): CssEscape | null {
+  const next = style[backslashIndex + 1];
+  if (next === undefined || CSS_NEWLINES.has(next)) return null;
+  if (!CSS_HEX_DIGIT.test(next)) {
+    const char = String.fromCodePoint(style.codePointAt(backslashIndex + 1)!);
+    return { raw: `\\${char}`, unescaped: char };
+  }
+  let end = backslashIndex + 1;
+  while (end < style.length && end - backslashIndex <= MAX_HEX_DIGITS_IN_CSS_ESCAPE && CSS_HEX_DIGIT.test(style[end])) end++;
+  const hex = style.slice(backslashIndex + 1, end);
+  if (style[end] === '\r' && style[end + 1] === '\n') end += 2;
+  else if (CSS_WHITESPACE.has(style[end])) end++;
+  return { raw: style.slice(backslashIndex, end), unescaped: codePointFromHex(hex) };
+}
+
+function backslashConsumedInsideQuoteOrUrl(style: string, backslashIndex: number, insideQuote: boolean): string | null {
+  const next = style[backslashIndex + 1];
+  if (next === undefined) return null;
+  const escape = validCssEscapeAt(style, backslashIndex);
+  if (escape) return escape.raw;
+  if (!insideQuote) return '\\';
+  const newlineThatContinuesTheQuote = next === '\r' && style[backslashIndex + 2] === '\n' ? '\r\n' : next;
+  return `\\${newlineThatContinuesTheQuote}`;
+}
+
+function asciiLowercase(text: string): string {
+  return text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+}
+
+function extendedName(name: NameRun | null, unescaped: string, delimiterBeforeName: string | null): NameRun {
+  if (name) return { ...name, unescaped: name.unescaped + unescaped };
+  const isAtKeywordOrHash = delimiterBeforeName !== null && PREFIXES_THAT_MAKE_A_NAME_AN_AT_KEYWORD_OR_HASH.has(delimiterBeforeName);
+  return { unescaped, isAtKeywordOrHash };
+}
+
+function isUrlFunctionName(name: NameRun | null): boolean {
+  return name !== null && !name.isAtKeywordOrHash && asciiLowercase(name.unescaped) === 'url';
 }
 
 function scanInlineStyleLikeCssParser(style: string): InlineStyleScan {
@@ -62,6 +124,8 @@ function scanInlineStyleLikeCssParser(style: string): InlineStyleScan {
   let inUnquotedUrl = false;
   let quote: string | null = null;
   let escaped = false;
+  let name: NameRun | null = null;
+  let previousDelimiter: string | null = null;
   let i = 0;
   while (i < style.length) {
     const ch = style[i];
@@ -72,26 +136,66 @@ function scanInlineStyleLikeCssParser(style: string): InlineStyleScan {
         inComment = false;
         continue;
       }
-    } else if (escaped) {
-      escaped = false;
-    } else if (ch === '\\') {
-      escaped = true;
-    } else if (inUnquotedUrl) {
-      if (ch === ')') {
+      current += ch;
+      i++;
+      continue;
+    }
+    if (quote || inUnquotedUrl) {
+      if (ch === '\\') {
+        const consumed = backslashConsumedInsideQuoteOrUrl(style, i, quote !== null);
+        escaped = consumed === null;
+        current += consumed ?? ch;
+        i += consumed?.length ?? 1;
+        continue;
+      }
+      if (quote && (ch === quote || CSS_NEWLINES.has(ch))) quote = null;
+      else if (inUnquotedUrl && ch === ')') {
         inUnquotedUrl = false;
         closersOfOpenBrackets.pop();
       }
-    } else if (quote) {
-      if (ch === quote || CSS_NEWLINES.has(ch)) quote = null;
-    } else if (ch === '/' && style[i + 1] === '*') {
+      current += ch;
+      i++;
+      continue;
+    }
+    if (style.startsWith(CDO_TOKEN_THAT_ENDS_A_NAME_BEFORE_IT_AND_STARTS_NONE, i)) {
+      name = null;
+      previousDelimiter = null;
+      current += CDO_TOKEN_THAT_ENDS_A_NAME_BEFORE_IT_AND_STARTS_NONE;
+      i += CDO_TOKEN_THAT_ENDS_A_NAME_BEFORE_IT_AND_STARTS_NONE.length;
+      continue;
+    }
+    if (ch === '\\') {
+      const escape = validCssEscapeAt(style, i);
+      if (escape) {
+        name = extendedName(name, escape.unescaped, previousDelimiter);
+        previousDelimiter = null;
+        current += escape.raw;
+        i += escape.raw.length;
+        continue;
+      }
+      escaped = i === style.length - 1;
+    } else if (isCssNameChar(ch)) {
+      name = extendedName(name, ch, previousDelimiter);
+      previousDelimiter = null;
+      current += ch;
+      i++;
+      continue;
+    }
+    const nameJustBefore: NameRun | null = name;
+    name = null;
+    previousDelimiter = ch;
+    if (ch === '/' && style[i + 1] === '*') {
       current += '/*';
       i += 2;
       inComment = true;
+      previousDelimiter = null;
       continue;
     } else if (ch === '"' || ch === "'") {
       quote = ch;
+      previousDelimiter = null;
     } else if (ch in BRACKET_CLOSERS) {
-      inUnquotedUrl = ch === '(' && startsUnquotedUrl(current, style.slice(i + 1));
+      const rest = style.slice(i + 1);
+      inUnquotedUrl = ch === '(' && isUrlFunctionName(nameJustBefore) && !QUOTE_AFTER_CSS_WHITESPACE_MAKES_URL_AN_ORDINARY_FUNCTION.test(rest);
       closersOfOpenBrackets.push(BRACKET_CLOSERS[ch]);
     } else if (ch === closersOfOpenBrackets[closersOfOpenBrackets.length - 1]) {
       closersOfOpenBrackets.pop();
