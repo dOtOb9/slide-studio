@@ -280,3 +280,42 @@ describe('図形に入れる文字の既定の大きさと色', () => {
     expect(serializeDeck(m.deck)).toContain('古い図形');
   });
 });
+
+const SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT = ['rect', 'ellipse', 'roundrect'] as const;
+const NARROW_TEXT_COLUMN_SHAPES = ['triangle', 'star'] as const;
+const WIDE_TEXT_AREA_SHAPES = ['rect', 'ellipse', 'roundrect', 'callout'] as const;
+
+describe('塗りの図形に入れた文字の置き場所', () => {
+  it.each(SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT)(
+    '%s も入れた文字を1列にして、図形の上下左右の中央に寄せる（左上に置くと円と角丸の角では白い文字が塗りの外に出て見えない）',
+    (shape) => {
+      const style = inserted(shape).added.style;
+      expect(cssProperty(style, 'display')).toBe('grid');
+      expect(cssProperty(style, 'grid-template-columns')).toMatch(/^\d+%$/);
+      expect(cssProperty(style, 'justify-content')).toBe('center');
+      expect(cssProperty(style, 'align-content')).toBe('center');
+      expect(cssProperty(style, 'text-align')).toBe('center');
+    },
+  );
+
+  it('円の文字の列は、円に内接する正方形の幅（約 70.7%）に収める', () => {
+    const column = parseFloat(cssProperty(inserted('ellipse').added.style, 'grid-template-columns'));
+    expect(column).toBeLessThanOrEqual(100 * Math.SQRT1_2);
+  });
+
+  it('角丸の四角は、角の丸みが内側に食い込む分（半径 × (1 - 1/√2)）以上の余白を px で空ける', () => {
+    const style = inserted('roundrect').added.style;
+    const radius = px(cssProperty(style, 'border-radius'));
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(px(cssProperty(style, `padding-${side}`))).toBeGreaterThanOrEqual(radius * (1 - Math.SQRT1_2));
+    }
+  });
+
+  it.each(NARROW_TEXT_COLUMN_SHAPES)('%s は文字の列が細いので、文字をテキストボックスより一回り小さくして、2行まで図形の内側に収める', (shape) => {
+    expect(px(cssProperty(inserted(shape).added.style, 'font-size'))).toBeLessThan(TEXT_BOX_FONT_SIZE_PX);
+  });
+
+  it.each(WIDE_TEXT_AREA_SHAPES)('%s は文字を置く場所が広いので、テキストボックスと同じ大きさにする', (shape) => {
+    expect(cssProperty(inserted(shape).added.style, 'font-size')).toBe(`${TEXT_BOX_FONT_SIZE_PX}px`);
+  });
+});
