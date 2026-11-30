@@ -142,6 +142,7 @@ Step 6 では「外部プラグインの title が文字列でない」「update
 | `updateElement` の `style`・`moveElement` の位置 | プラグイン（外部プラグインも `api` から呼べる） | `model/commands.ts` の `styleFromPatch`（文字列でない → 無視して今の style のまま。`left` `top` `width` `height` の宣言は捨てる。CSS として正しいか・ほかの宣言は確かめない）と `moveElement`（整数でない・範囲外 → 何もしない）。テストは `commands.test.ts` |
 | `table/Inserted` の `rows`・`cols` | 表の挿入の部品（外部プラグインの部品からも送れる） | `plugins/table/update.ts` の `isWholeCountFromOneTo`（数でない・整数でない・1 〜 8（`MAX_ROWS` / `MAX_COLS`）の外 → 何もしない）。テストは `table.test.ts` |
 | `shapes/Inserted` の `shape` | 図形の挿入の部品（外部プラグインの部品からも送れる） | `plugins/shapes/update.ts` の `isKnownShape`（文字列で、`TEMPLATES` に自分のキーとしてあるときだけ挿入する。`toString` など継承したキーは通さない。ほかは何もしない）。テストは `shapes.test.ts` |
+| `arrange/Aligned` の `edge` | 配置の部品（外部プラグインの部品からも送れる） | `plugins/arrange/update.ts` の `alignedPosition`（`left` `center` `right` `top` `middle` `bottom` のほかの向き → `null` を返し、何もしない）。テストは `arrange.test.ts` |
 | `format/*` の色・大きさ・揃え | 書式の部品（外部プラグインの部品からも送れる） | `plugins/format/update.ts` の `isHexColorOrClear`（`#rrggbb` か `null`）・`isFontSizeOrClear`（1 〜 1000 の整数か `null`）・`TEXT_ALIGNS`（`left` `center` `right` だけ）。`format/Toggled` の `style` と `format/ColorSet` の `target` も知っている値だけを受ける。どれも外れたら何もしない（`restyled` が `null` を返す）。テストは `format.test.ts` |
 
 **残している穴**: 部品が土台の Msg（`Undo` など）を dispatch したとき、type の形は確かめるが、中身（`DeckLoaded` の deck など）は確かめない。
