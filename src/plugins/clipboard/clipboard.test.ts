@@ -98,12 +98,14 @@ describe('コピー → 貼り付け', () => {
     expect(lastOn(again, SLIDE_WITH_FOUR_ELEMENTS).rect).toMatchObject({ x: CIRCLE_BOX.x + PASTE_SHIFT_PX, y: CIRCLE_BOX.y + PASTE_SHIFT_PX });
   });
 
-  it('別のスライドに貼れる。元のスライドは変わらない', () => {
+  it('別のスライドには元と同じ位置に貼り、そこで続けて貼るとずらす。元のスライドは変わらない（audit-1 #3）', () => {
     const m0 = run(selecting(CIRCLE), copied());
     const m = run(m0, { type: 'SlideSelected', index: BLANK_SLIDE }, pasted());
     const added = lastOn(m, BLANK_SLIDE);
     expect(elementsOn(m, BLANK_SLIDE)).toHaveLength(elementsOn(m0, BLANK_SLIDE).length + 1);
     expect(added.style).toBe(elementsOn(m0, SLIDE_WITH_FOUR_ELEMENTS)[CIRCLE].style);
+    expect(added.rect).toEqual(CIRCLE_BOX);
+    expect(lastOn(update(m, pasted()), BLANK_SLIDE).rect).toEqual({ ...CIRCLE_BOX, x: CIRCLE_BOX.x + PASTE_SHIFT_PX, y: CIRCLE_BOX.y + PASTE_SHIFT_PX });
     expect(m.deck.slides[SLIDE_WITH_FOUR_ELEMENTS]).toBe(m0.deck.slides[SLIDE_WITH_FOUR_ELEMENTS]);
     expect(m.selectedId).toBe(added.id);
     expect(update(m, { type: 'Undo' }).deck).toBe(m0.deck);
@@ -122,7 +124,19 @@ describe('コピー → 貼り付け', () => {
     const original = elementsOn(m, SLIDE_WITH_FOUR_ELEMENTS)[BODY_PLACEHOLDER];
     expect(added.ph).toBe(original.ph);
     expect(added.html).toBe(original.html);
-    expect(added.rect).toEqual({ ...BODY_BOX, x: BODY_BOX.x + PASTE_SHIFT_PX, y: BODY_BOX.y + PASTE_SHIFT_PX });
+    expect(added.rect).toEqual(BODY_BOX);
+  });
+
+  it('続けて何度貼っても、スライドの外には出さない（audit-1 #3）', () => {
+    const msgs: Msg[] = Array.from({ length: 40 }, () => pasted());
+    const m = run(selecting(CIRCLE), copied(), ...msgs);
+    for (const el of elementsOn(m, SLIDE_WITH_FOUR_ELEMENTS).slice(4)) {
+      const { x = 0, y = 0, w = 0, h = 0 } = el.rect;
+      expect(x).toBeGreaterThanOrEqual(CIRCLE_BOX.x);
+      expect(y).toBeGreaterThanOrEqual(CIRCLE_BOX.y);
+      expect(x + w).toBeLessThanOrEqual(m.deck.width);
+      expect(y + h).toBeLessThanOrEqual(m.deck.height);
+    }
   });
 
   it('貼った要素はファイルに書き出して読み直しても残る', () => {
@@ -149,7 +163,15 @@ describe('切り取り', () => {
     const added = lastOn(p, BLANK_SLIDE);
     expect(added.id).not.toBe(original.id);
     expect(added.style).toBe(original.style);
+    expect(added.rect).toEqual(CIRCLE_BOX);
     expect(p.history.past).toHaveLength(m.history.past.length + 1);
+  });
+
+  it('同じスライドに貼ると、1回目は元の位置、続けて貼るとずらす（audit-1 #3）', () => {
+    const m = run(selecting(CIRCLE), cut(), pasted());
+    expect(lastOn(m, SLIDE_WITH_FOUR_ELEMENTS).rect).toEqual(CIRCLE_BOX);
+    const again = update(m, pasted());
+    expect(lastOn(again, SLIDE_WITH_FOUR_ELEMENTS).rect).toEqual({ ...CIRCLE_BOX, x: CIRCLE_BOX.x + PASTE_SHIFT_PX, y: CIRCLE_BOX.y + PASTE_SHIFT_PX });
   });
 });
 
@@ -222,8 +244,11 @@ describe('外から来る値', () => {
       null,
       'x',
       { ...good, token: 1 },
-      { ...good, pastes: -1 },
-      { ...good, pastes: 1.5 },
+      { ...good, sourceSlideId: 1 },
+      { ...good, originalStaysOnSourceSlide: 'yes' },
+      { ...good, pastesBySlide: null },
+      { ...good, pastesBySlide: { s1: -1 } },
+      { ...good, pastesBySlide: { s1: 1.5 } },
       { ...good, element: null },
       { ...good, element: { ...goodElement, tag: 1 } },
       { ...good, element: { ...goodElement, rect: null } },

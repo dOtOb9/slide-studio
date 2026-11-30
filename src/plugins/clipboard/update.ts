@@ -21,12 +21,15 @@ export type ClipboardMsg =
   | { type: 'clipboard/Pasted'; token: ClipboardToken };
 
 type CopiedElementWithMeasuredRect = SlideElement;
-type PastesSinceCopy = number;
+type PastesSinceCopyBySlideId = Record<string, number>;
+type FalseAfterCut = boolean;
 
 interface ClipboardState {
   token: ClipboardToken;
   element: CopiedElementWithMeasuredRect;
-  pastes: PastesSinceCopy;
+  sourceSlideId: string;
+  originalStaysOnSourceSlide: FalseAfterCut;
+  pastesBySlide: PastesSinceCopyBySlideId;
 }
 
 const PLUGIN_NAME = 'clipboard';
@@ -42,6 +45,7 @@ function isRecordOf(value: unknown, isField: (field: unknown) => boolean): boole
 
 const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
 const isString = (value: unknown) => typeof value === 'string';
+const isCount = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 function looksLikeElementEnoughToPaste(value: unknown): value is SlideElement {
   if (typeof value !== 'object' || value === null) return false;
@@ -60,9 +64,13 @@ function clipboardStateOf(model: Model): ClipboardState | null {
   const state = getPluginState<unknown>(model, PLUGIN_NAME);
   if (typeof state !== 'object' || state === null) return null;
   const s = state as Record<string, unknown>;
-  const pastesIsCount = typeof s.pastes === 'number' && Number.isInteger(s.pastes) && s.pastes >= 0;
-  if (!isTokenString(s.token) || !pastesIsCount || !looksLikeElementEnoughToPaste(s.element)) return null;
-  return state as ClipboardState;
+  const fieldsOk =
+    isTokenString(s.token) &&
+    typeof s.sourceSlideId === 'string' &&
+    typeof s.originalStaysOnSourceSlide === 'boolean' &&
+    isRecordOf(s.pastesBySlide, isCount) &&
+    looksLikeElementEnoughToPaste(s.element);
+  return fieldsOk ? (state as ClipboardState) : null;
 }
 
 export function clipboardTokenOf(model: Model): ClipboardToken | null {
@@ -75,39 +83,65 @@ function measuredRectOrAsWritten(model: Model, el: SlideElement): Partial<Rect> 
   return { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h) };
 }
 
-function remember(model: Model, token: unknown): Model | null {
+function remember(model: Model, token: unknown, originalStaysOnSourceSlide: FalseAfterCut): Model | null {
   if (isBusy(model) || !isTokenString(token) || !model.selectedId) return null;
   const el = findElement(model, model.selectedId);
   if (!el) return null;
-  const state: ClipboardState = { token, element: { ...el, rect: measuredRectOrAsWritten(model, el) }, pastes: 0 };
+  const state: ClipboardState = {
+    token,
+    element: { ...el, rect: measuredRectOrAsWritten(model, el) },
+    sourceSlideId: currentSlide(model).id,
+    originalStaysOnSourceSlide,
+    pastesBySlide: {},
+  };
   return setPluginState(model, PLUGIN_NAME, state);
 }
 
-function shifted(rect: Partial<Rect>, times: number): Partial<Rect> {
-  const by = PASTE_SHIFT_PX * times;
-  return { ...rect, x: (rect.x ?? 0) + by, y: (rect.y ?? 0) + by };
+function pastesSoFarOn(state: ClipboardState, slideId: string): number {
+  return Object.prototype.hasOwnProperty.call(state.pastesBySlide, slideId) ? state.pastesBySlide[slideId] : 0;
+}
+
+function shiftStepsToAvoidCoveringCopies(state: ClipboardState, slideId: string): number {
+  const originalIsUnderneath = state.originalStaysOnSourceSlide && slideId === state.sourceSlideId;
+  return pastesSoFarOn(state, slideId) + (originalIsUnderneath ? 1 : 0);
+}
+
+function shiftedButNotPastSlideEdge(origin: number | undefined, size: number | undefined, slideSize: number, by: number): number {
+  const start = origin ?? 0;
+  const lastStartKeepingWholeElementOnSlide = Math.max(start, slideSize - (size ?? 0));
+  return Math.min(start + by, lastStartKeepingWholeElementOnSlide);
+}
+
+function shiftedInsideSlide(model: Model, rect: Partial<Rect>, steps: number): Partial<Rect> {
+  const by = PASTE_SHIFT_PX * steps;
+  return {
+    ...rect,
+    x: shiftedButNotPastSlideEdge(rect.x, rect.w, model.deck.width, by),
+    y: shiftedButNotPastSlideEdge(rect.y, rect.h, model.deck.height, by),
+  };
 }
 
 function paste(model: Model, token: unknown): Model {
   const state = clipboardStateOf(model);
   const slide = currentSlide(model);
   if (isBusy(model) || !state || !slide || token !== state.token) return model;
-  const pastes = state.pastes + 1;
+  const steps = shiftStepsToAvoidCoveringCopies(state, slide.id);
   const { result: element, nextId } = withNewIds(model, (newId) => ({
     ...state.element,
     id: newId(),
-    rect: shifted(state.element.rect, pastes),
+    rect: shiftedInsideSlide(model, state.element.rect, steps),
   }));
   const next = edit(model, insertElement(model.deck, slide.id, element));
-  return setPluginState({ ...next, nextId, selectedId: element.id }, PLUGIN_NAME, { ...state, pastes });
+  const pastesBySlide = { ...state.pastesBySlide, [slide.id]: pastesSoFarOn(state, slide.id) + 1 };
+  return setPluginState({ ...next, nextId, selectedId: element.id }, PLUGIN_NAME, { ...state, pastesBySlide });
 }
 
 export function updateClipboard(model: Model, msg: ClipboardMsg): Model {
   switch (msg.type) {
     case 'clipboard/Copied':
-      return remember(model, msg.token) ?? model;
+      return remember(model, msg.token, true) ?? model;
     case 'clipboard/Cut': {
-      const remembered = remember(model, msg.token);
+      const remembered = remember(model, msg.token, false);
       if (!remembered || !model.selectedId) return model;
       const removed = edit(remembered, deleteElement(model.deck, currentSlide(model).id, model.selectedId));
       return { ...removed, selectedId: null };
