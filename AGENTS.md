@@ -74,8 +74,10 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
 4. **Deck は書き換えずに新しく作る（イミュータブル）。** 編集は `model/commands.ts` の関数で行う。変更していないスライドは同じオブジェクトのまま共有されるので、履歴は古い Deck を取っておくだけで作れ、「どのスライドが変わったか」も参照の比較でわかる。
 5. **履歴は「ユーザーの1操作 = 1件」。** ドラッグは `DragStarted` 〜 `DragEnded` で1件。Deck を変える Msg を足すときは、update 内で `edit()`（即1件積む）を使うか、ジェスチャーとしてまとめるかを決める。
 6. **例外: テキスト編集中の文字は DOM（contentEditable）が持つ。** 確定時に `TextCommitted` を送る。
-   同様に、開いているファイルのハンドル（上書き保存の宛先）は `io/file.ts` が持つ（Model に入れられない外部資源のため）。
-   ファイルのあるフォルダのハンドル（images/ の読み書き。ユーザーが許可したときだけ）も同じく `io/file.ts` が持つ。
+   同様に、開いているファイルの上書き保存の宛先（ブラウザ版はファイルのハンドル、デスクトップ版はパス）は、`FileAccess` の実装
+   （ブラウザ版 `io/file.browser.ts`・デスクトップ版 `platform/desktopFiles.ts` の `overwriteTargetOutsideModel`）が持つ（Model に入れられない外部資源のため）。
+   ブラウザ版では、ファイルのあるフォルダのハンドル（images/ の読み書き。ユーザーが許可したときだけ）も同じく `io/file.browser.ts` が持つ。
+   デスクトップ版はフォルダのハンドルを持たず、開いたファイルのパスの隣の `images/` を読み書きする（約束 13）。
 7. **新しい id は update が Model の連番（`nextId`）から作る。** model/commands の関数には id を作る関数を引数で渡す。乱数や時刻を使わないので、テストで結果を予測できる。
 8. **「何も変わらない」ときは元の Deck をそのまま返す。** 未保存の判定（`deck !== savedDeck`）や空の履歴の防止は、この参照比較に頼っている。
 9. **スライドの見た目は `renderSlideHtml` だけが作る。** 画面・サムネイル・書き出しで同じ関数を使い、見た目を一致させる。編集画面だけの表示（空のプレースホルダーの案内など）はプロキシ側に出し、スライド本体には混ぜない。
@@ -145,7 +147,7 @@ Step 6 では「外部プラグインの title が文字列でない」「update
 | プラグインの部品 | `mount` の戻り値、`ctx.dispatch` に渡す値、`ctx.subscribe` に渡す関数 | `components/PluginSlot.tsx`（関数のときだけ呼ぶ）、`plugins/host.ts` の `checkMsgFromPlugin` / `listenerFromPlugin`（`app/store.ts` の `pluginContext` から呼ぶ） |
 | 開いたファイル（deck.html） | 人や AI が書いた HTML | `model/parse.ts`（知らない書き方は読める範囲で読む。README「ファイル形式」） |
 | deck.html の img の src | 画像のパス | `model/images.ts` の `isImagePath`（images/ 直下・決まった拡張子だけを管理対象にする。通らないものはただの文字列として残す） |
-| images/ から読んだファイル | 人や AI が置いたファイル | `model/images.ts` の `checkImageFile`（File でない・空・画像でない型・50MB 超は読まずに理由をコンソールへ。ほかの画像は読む）。`io/file.ts` の `readImageFiles` から呼ぶ |
+| images/ から読んだファイル | 人や AI が置いたファイル | `model/images.ts` の `checkImageFile`（File でない・空・画像でない型・50MB 超は読まずに理由をコンソールへ。ほかの画像は読む）。`io/file.browser.ts` と `platform/desktopFiles.ts` の `readImageFiles` から呼ぶ（デスクトップ版は読む前に `fileSize` で大きさを見て、50MB 超は `tooLargeImageReason` で断り、中身を IPC で運ばない） |
 | `ImagesAdded` の `images` | フォルダの読み込みとプラグインの部品が送る | `app/update.ts` → `model/images.ts` の `acceptImages`（オブジェクトでない → 何もしない。キーが画像のパスでない・値が Blob でない項目は捨ててコンソールへ） |
 | 画像の挿入で受け取るファイル | ファイル選択・貼り付け・ドロップのファイル | `plugins/images/prepare.ts` の `rejectReason`（`checkImageFile` に加えて images/ に置ける MIME 型か）と `measureImage`（読めない・大きさ 0）。だめなファイルは理由をコンソールと alert に出し、ほかは入れる。貼り付けは画像が無ければ横取りしない、ドロップはファイル以外を無視（`plugins/images/events.ts`） |
 | `images/Inserted` の `images` | 画像の挿入の部品（外部プラグインの部品からも送れる） | `plugins/images/update.ts` の `acceptInsertions`（配列でない → 何もしない。パスが `isImagePath` を通らない・中身が `Model.images` に無い・大きさが正の有限な数でない項目は捨ててコンソールへ） |
@@ -264,11 +266,11 @@ msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<一時ディ
 
 ファイル・フォルダのピッカーを使う機能も、ヘッドレスで確かめられる（Step 8 audit-1 #3）:
 `page.addInitScript` で `showOpenFilePicker` / `showSaveFilePicker` / `showDirectoryPicker` を、`navigator.storage.getDirectory()`（OPFS）で作った
-本物のハンドルを返す関数に差し替える。差し替えはアプリのスクリプトより先に入れる（`io/file.ts` の `canWriteImageFiles` などは読み込んだときに決まるため）。
+本物のハンドルを返す関数に差し替える。差し替えはアプリのスクリプトより先に入れる（`io/file.browser.ts` の `canWriteImageFiles` などは読み込んだときに決まるため）。
 `alert` / `confirm` は `page.on('dialog')` で受ける（または同じ addInitScript で差し替える）。スクリプトは一時ディレクトリに置き、リポジトリには入れない。
 
 オーナーの画面とファイルを守るための約束（並列の作業で起きた事故の再発防止）:
-- **スクリーンショットは、ヘッドレスのページ（`page.screenshot`）かアプリのウィンドウだけを撮る。** 画面全体は撮らない（オーナーの画面が写る）。
+- **撮るのは `page.screenshot`（webview・ヘッドレスのページの中身）だけ。** 画面全体も、ウィンドウの矩形を画面から切り抜く方法も使わない（前面にほかのウィンドウがあると、それが写る）。
 - **デスクトップ版（`npm run tauri dev`）で、ネイティブの保存・開くの画面を自動で操作しない。** 確かめに使うファイルは、決めた試しのフォルダ
   （例: `C:\tmp\slide-studio-tauri-test\`）だけに置く。オーナーのフォルダ（ドキュメント・OneDrive・デスクトップなど）には触れない。
 - **並列の作業役は、一時ファイル（コミットメッセージ・Edge の `--user-data-dir`・確かめのスクリプトなど）を自分専用のフォルダに置く。**

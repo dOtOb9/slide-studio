@@ -113,14 +113,21 @@ src/
     table/          表の挿入（行と列の数をます目で選ぶ）
     format/         書式（文字の大きさ・太字・斜体・揃え・文字の色・塗りを style に書く）
   io/             ← ファイルの読み書き（Elm でいう Cmd）
-    file.ts              File System Access API（無ければ input / ダウンロード）。images/ の読み書きも
+    fileAccess.ts        ファイルの読み書きの形（FileAccess。開く・images/ を読む・保存・書き出し）
+    file.ts              platform が選んだ FileAccess の関数を同じ名前で出すだけ
+    file.browser.ts      ブラウザ版の FileAccess。File System Access API（無ければ input / ダウンロード）。images/ の読み書きも
     images.ts            画像のハッシュ・表示用の Blob URL・埋め込み用の data URI
     commands.ts          開く・保存の手順（終わったら Msg を送る）
     plugins.ts           外部プラグインの読み込み（ファイル・URL から import()）
   platform/       ← ブラウザ版とデスクトップ版（Tauri）で違うところだけ（起動時に1回選ぶ）
     index.ts             isTauri() で browser / desktop のどちらかを選んで platform として渡す
-    browser.ts           document.title と beforeunload（今までどおり）
-    desktop.ts           それに加えて、ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）
+    types.ts             Platform の形（files・ask・tell・タイトル・閉じる前の確認）
+    browser.ts           document.title と beforeunload・window.confirm と alert・io/file.browser.ts（今までどおり）
+    desktop.ts           ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）。確かめる・知らせるは dialog の画面
+    desktopFiles.ts      デスクトップ版の FileAccess（開く・保存はネイティブの画面、読み書きは fs。開いたファイルの隣の images/）
+    desktopPaths.ts      \ と / の両方を扱うパスの道具
+    desktopFileApis.ts   本物の dialog・fs・Rust のコマンドへのつなぎ（テストでは偽物に差し替える）
+    desktopDialogs.ts    本物の dialog の ask・message へのつなぎ
   hooks/          ← DOM の出来事を Msg に変える
     useKeyboard.ts       キー入力
     useUnsavedGuard.ts   未保存の表示と、閉じるときの確認
