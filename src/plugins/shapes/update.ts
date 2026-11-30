@@ -7,9 +7,12 @@ export type ShapesMsg = { type: 'shapes/Inserted'; shape: ShapeKind };
 type Template = Omit<SlideElement, 'id' | 'rect'> & { w: number; h: number };
 
 const FILL = 'background:#4c6ef5';
+const TEXT_READABLE_ON_FILL = 'color:#fff';
+const TEXT_BOX_FONT_SIZE = 'font-size:40px';
+const TEXT_ON_FILL = `${TEXT_READABLE_ON_FILL}; ${TEXT_BOX_FONT_SIZE}`;
 
 function filledDiv(shape: ShapeKind, outline: string, w: number, h: number): Template {
-  return { tag: 'div', attrs: { 'data-shape': shape }, style: `${FILL}; ${outline}`, html: '', w, h };
+  return { tag: 'div', attrs: { 'data-shape': shape }, style: `${FILL}; ${TEXT_ON_FILL}; ${outline}`, html: '', w, h };
 }
 
 type CssPoint = [x: string, y: string];
@@ -67,8 +70,8 @@ function polygonWithTextInside(points: CssPoint[], textPlacement: string): strin
 }
 
 const TEMPLATES: Record<ShapeKind, Template> = {
-  text: { tag: 'div', attrs: {}, style: 'font-size:40px', html: 'テキスト', w: 600, h: 80 },
-  rect: { tag: 'div', attrs: { 'data-shape': 'rect' }, style: FILL, html: '', w: 400, h: 300 },
+  text: { tag: 'div', attrs: {}, style: TEXT_BOX_FONT_SIZE, html: 'テキスト', w: 600, h: 80 },
+  rect: { tag: 'div', attrs: { 'data-shape': 'rect' }, style: `${FILL}; ${TEXT_ON_FILL}`, html: '', w: 400, h: 300 },
   ellipse: filledDiv('ellipse', 'border-radius:50%', 300, 300),
   arrow: {
     tag: 'svg',

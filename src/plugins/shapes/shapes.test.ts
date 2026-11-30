@@ -210,3 +210,73 @@ describe('足した図形（角丸の四角・三角形・星・吹き出し・�
     expect(update(m0, { type: 'shapes/Inserted', shape: 'star' })).not.toBe(m0);
   });
 });
+
+const SHAPES_THAT_TAKE_TEXT = ['rect', 'ellipse', 'roundrect', 'triangle', 'star', 'callout'] as const;
+const SVG_SHAPES_WITHOUT_TEXT = ['arrow', 'line'] as const;
+const TEXT_BOX_FONT_SIZE_PX = 40;
+const SMALLEST_READABLE_FONT_SIZE_FROM_ACROSS_THE_ROOM_PX = 28;
+const WCAG_LARGE_TEXT_FROM_PX = 24;
+const WCAG_AA_CONTRAST_FOR_LARGE_TEXT = 3;
+
+function px(value: string): number {
+  const match = /^(\d+(?:\.\d+)?)px$/.exec(value);
+  return match ? Number(match[1]) : NaN;
+}
+
+function relativeLuminance(rgb: string): number {
+  const channels = (rgb.match(/\d+/g) ?? []).slice(0, 3).map((c) => Number(c) / 255);
+  const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe('図形に入れる文字の既定の大きさと色', () => {
+  it('テキストボックスの文字の大きさは今までどおり', () => {
+    expect(cssProperty(inserted('text').added.style, 'font-size')).toBe(`${TEXT_BOX_FONT_SIZE_PX}px`);
+  });
+
+  it.each(SHAPES_THAT_TAKE_TEXT)('%s は、1920px 幅のスライドで読める文字の大きさ（テキストボックスと同じくらい）を px で持つ', (shape) => {
+    const size = px(cssProperty(inserted(shape).added.style, 'font-size'));
+    expect(size).toBeGreaterThanOrEqual(SMALLEST_READABLE_FONT_SIZE_FROM_ACROSS_THE_ROOM_PX);
+    expect(size).toBeLessThanOrEqual(TEXT_BOX_FONT_SIZE_PX);
+  });
+
+  it.each(SHAPES_THAT_TAKE_TEXT)('%s の文字の色は、塗りの上で読める（その大きさの文字に WCAG AA が求めるコントラスト比 3 以上）', (shape) => {
+    const style = inserted(shape).added.style;
+    const color = cssProperty(style, 'color');
+    expect(color).not.toBe('');
+    expect(px(cssProperty(style, 'font-size'))).toBeGreaterThanOrEqual(WCAG_LARGE_TEXT_FROM_PX);
+    expect(contrastRatio(color, cssProperty(style, 'background-color'))).toBeGreaterThanOrEqual(WCAG_AA_CONTRAST_FOR_LARGE_TEXT);
+  });
+
+  it.each(SVG_SHAPES_WITHOUT_TEXT)('%s は文字を入れられないので、文字の大きさも色も持たない', (shape) => {
+    const style = inserted(shape).added.style;
+    expect(cssProperty(style, 'font-size')).toBe('');
+    expect(cssProperty(style, 'color')).toBe('');
+  });
+
+  it.each(SHAPES_THAT_TAKE_TEXT)('%s を保存して開き直しても、文字の大きさと色が残る', (shape) => {
+    const { m, added } = inserted(shape);
+    const reopened = parseDeck(serializeDeck(m.deck)).slides[1].elements.slice(-1)[0];
+    for (const property of ['font-size', 'color']) {
+      expect(cssProperty(reopened.style, property)).toBe(cssProperty(added.style, property));
+    }
+  });
+
+  it('文字の大きさを持たずに保存された図形は、開いても新しい図形を挿入しても変わらない', () => {
+    const savedStyle = 'left:0px; top:0px; width:400px; height:300px; background:#4c6ef5';
+    const deck = parseDeck(`<body><section><div data-el data-shape="rect" style="${savedStyle}">古い図形</div></section></body>`);
+    const m0 = initModel(deck, 'old.html');
+    const old = m0.deck.slides[0].elements[0];
+    const m = update(m0, { type: 'shapes/Inserted', shape: 'rect' });
+    const after = m.deck.slides[0].elements.find((e) => e.id === old.id)!;
+    expect(after.style).toBe(old.style);
+    expect(cssProperty(after.style, 'font-size')).toBe('');
+    expect(cssProperty(after.style, 'color')).toBe('');
+    expect(serializeDeck(m.deck)).toContain('古い図形');
+  });
+});
