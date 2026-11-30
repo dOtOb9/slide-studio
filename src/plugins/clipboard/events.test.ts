@@ -196,21 +196,45 @@ describe('貼り付け（paste の出来事）', () => {
     expect(model).toBe(before);
   });
 
-  it('クリップボードに画像があれば、印があっても横取りせず、画像のプラグインに任せる', () => {
-    const mark = copyThenMark();
+  function listenImagesThen(order: 'images first as in builtin' | 'clipboard first') {
     const insert = vi.fn(async () => {});
-    const stopImages = listenPasteAndDrop(ctx, insert);
-    try {
+    if (order === 'images first as in builtin') {
+      stop();
+      const stopImages = listenPasteAndDrop(ctx, insert);
+      const stopClipboard = listenCopyCutPaste(ctx, nextToken);
+      stop = () => {
+        stopClipboard();
+        stopImages();
+      };
+    } else {
+      const stopClipboard = stop;
+      const stopImages = listenPasteAndDrop(ctx, insert);
+      stop = () => {
+        stopImages();
+        stopClipboard();
+      };
+    }
+    return insert;
+  }
+
+  it.each(['images first as in builtin', 'clipboard first'] as const)(
+    'クリップボードに画像があれば、印があっても横取りせず画像のプラグインに任せ、画像が無ければ要素を貼る（聞く順: %s。audit-1 #2）',
+    (order) => {
+      const insert = listenImagesThen(order);
+      const mark = copyThenMark();
       const before = model;
       const image = png('shot.png');
-      const e = fire('paste', body, clipboardStubSinceJsdomHasNone(mark, [image]));
+      const withImage = fire('paste', body, clipboardStubSinceJsdomHasNone(mark, [image]));
       expect(insert).toHaveBeenCalledWith([image], ctx.dispatch);
-      expect(e.defaultPrevented).toBe(true);
+      expect(withImage.defaultPrevented).toBe(true);
       expect(model).toBe(before);
-    } finally {
-      stopImages();
-    }
-  });
+
+      const markOnly = fire('paste', body, clipboardStubSinceJsdomHasNone(mark));
+      expect(insert).toHaveBeenCalledTimes(1);
+      expect(markOnly.defaultPrevented).toBe(true);
+      expect(countOnSlide()).toBe(5);
+    },
+  );
 
   it('入力欄・テキストの編集中は、ブラウザのふつうの貼り付けのまま', () => {
     const mark = copyThenMark();
