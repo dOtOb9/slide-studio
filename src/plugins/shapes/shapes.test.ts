@@ -210,3 +210,130 @@ describe('足した図形（角丸の四角・三角形・星・吹き出し・�
     expect(update(m0, { type: 'shapes/Inserted', shape: 'star' })).not.toBe(m0);
   });
 });
+
+const SHAPES_THAT_TAKE_TEXT = ['rect', 'ellipse', 'roundrect', 'triangle', 'star', 'callout'] as const;
+const SVG_SHAPES_WITHOUT_TEXT = ['arrow', 'line'] as const;
+const TEXT_BOX_FONT_SIZE_PX = 40;
+const SMALLEST_READABLE_FONT_SIZE_FROM_ACROSS_THE_ROOM_PX = 28;
+const WCAG_LARGE_TEXT_FROM_PX = 24;
+const WCAG_AA_CONTRAST_FOR_LARGE_TEXT = 3;
+
+function px(value: string): number {
+  const match = /^(\d+(?:\.\d+)?)px$/.exec(value);
+  return match ? Number(match[1]) : NaN;
+}
+
+function relativeLuminance(rgb: string): number {
+  const channels = (rgb.match(/\d+/g) ?? []).slice(0, 3).map((c) => Number(c) / 255);
+  const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe('図形に入れる文字の既定の大きさと色', () => {
+  it('テキストボックスの文字の大きさは今までどおり', () => {
+    expect(cssProperty(inserted('text').added.style, 'font-size')).toBe(`${TEXT_BOX_FONT_SIZE_PX}px`);
+  });
+
+  it.each(SHAPES_THAT_TAKE_TEXT)('%s は、1920px 幅のスライドで読める文字の大きさ（テキストボックスと同じくらい）を px で持つ', (shape) => {
+    const size = px(cssProperty(inserted(shape).added.style, 'font-size'));
+    expect(size).toBeGreaterThanOrEqual(SMALLEST_READABLE_FONT_SIZE_FROM_ACROSS_THE_ROOM_PX);
+    expect(size).toBeLessThanOrEqual(TEXT_BOX_FONT_SIZE_PX);
+  });
+
+  it.each(SHAPES_THAT_TAKE_TEXT)('%s の文字の色は、塗りの上で読める（その大きさの文字に WCAG AA が求めるコントラスト比 3 以上）', (shape) => {
+    const style = inserted(shape).added.style;
+    const color = cssProperty(style, 'color');
+    expect(color).not.toBe('');
+    expect(px(cssProperty(style, 'font-size'))).toBeGreaterThanOrEqual(WCAG_LARGE_TEXT_FROM_PX);
+    expect(contrastRatio(color, cssProperty(style, 'background-color'))).toBeGreaterThanOrEqual(WCAG_AA_CONTRAST_FOR_LARGE_TEXT);
+  });
+
+  it.each(SVG_SHAPES_WITHOUT_TEXT)('%s は文字を入れられないので、文字の大きさも色も持たない', (shape) => {
+    const style = inserted(shape).added.style;
+    expect(cssProperty(style, 'font-size')).toBe('');
+    expect(cssProperty(style, 'color')).toBe('');
+  });
+
+  it.each(SHAPES_THAT_TAKE_TEXT)('%s を保存して開き直しても、文字の大きさと色が残る', (shape) => {
+    const { m, added } = inserted(shape);
+    const reopened = parseDeck(serializeDeck(m.deck)).slides[1].elements.slice(-1)[0];
+    for (const property of ['font-size', 'color']) {
+      expect(cssProperty(reopened.style, property)).toBe(cssProperty(added.style, property));
+    }
+  });
+
+  it('文字の大きさを持たずに保存された図形は、開いても新しい図形を挿入しても変わらない', () => {
+    const savedStyle = 'left:0px; top:0px; width:400px; height:300px; background:#4c6ef5';
+    const deck = parseDeck(`<body><section><div data-el data-shape="rect" style="${savedStyle}">古い図形</div></section></body>`);
+    const m0 = initModel(deck, 'old.html');
+    const old = m0.deck.slides[0].elements[0];
+    const m = update(m0, { type: 'shapes/Inserted', shape: 'rect' });
+    const after = m.deck.slides[0].elements.find((e) => e.id === old.id)!;
+    expect(after.style).toBe(old.style);
+    expect(cssProperty(after.style, 'font-size')).toBe('');
+    expect(cssProperty(after.style, 'color')).toBe('');
+    expect(serializeDeck(m.deck)).toContain('古い図形');
+  });
+});
+
+const SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT = ['rect', 'ellipse', 'roundrect'] as const;
+const NARROW_TEXT_COLUMN_SHAPES = ['triangle', 'star'] as const;
+const WIDE_TEXT_AREA_SHAPES = ['rect', 'ellipse', 'roundrect', 'callout'] as const;
+const LAYOUTS_THAT_MAKE_EACH_INLINE_CHILD_ITS_OWN_ITEM = ['grid', 'inline-grid', 'flex', 'inline-flex', '-webkit-box'];
+
+describe('塗りの図形に入れた文字の置き場所', () => {
+  it.each(SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT)(
+    '%s も入れた文字を図形の上下左右の中央に寄せ、各行も中央揃えにする（左上に置くと円と角丸の角では白い文字が塗りの外に出て見えない）',
+    (shape) => {
+      const style = inserted(shape).added.style;
+      expect(cssProperty(style, 'align-content')).toBe('center');
+      expect(cssProperty(style, 'text-align')).toBe('center');
+    },
+  );
+
+  it.each(SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT)(
+    '%s は、文字の途中の <b> や貼り付けた <span> を別の行（grid・flex の項目）にする display を使わない（Ctrl+B で太字にしても1行のまま）',
+    (shape) => {
+      expect(LAYOUTS_THAT_MAKE_EACH_INLINE_CHILD_ITS_OWN_ITEM).not.toContain(cssProperty(inserted(shape).added.style, 'display'));
+    },
+  );
+
+  it('円は、挿入したときの大きさで円に内接する正方形の幅に文字が収まるよう、左右の余白を px で空ける', () => {
+    const { added } = inserted('ellipse');
+    const diameter = added.rect.w!;
+    const insetOfInscribedSquare = (diameter - diameter * Math.SQRT1_2) / 2;
+    for (const side of ['left', 'right']) {
+      expect(px(cssProperty(added.style, `padding-${side}`))).toBeGreaterThanOrEqual(insetOfInscribedSquare);
+    }
+  });
+
+  it('四角も、左揃え・右揃えにした文字が塗りの縁に触れないよう、角丸の四角と同じ余白を px で空ける', () => {
+    const rect = inserted('rect').added.style;
+    const roundrect = inserted('roundrect').added.style;
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(px(cssProperty(rect, `padding-${side}`))).toBeGreaterThan(0);
+      expect(cssProperty(rect, `padding-${side}`)).toBe(cssProperty(roundrect, `padding-${side}`));
+    }
+  });
+
+  it('角丸の四角は、角の丸みが内側に食い込む分（半径 × (1 - 1/√2)）以上の余白を px で空ける', () => {
+    const style = inserted('roundrect').added.style;
+    const radius = px(cssProperty(style, 'border-radius'));
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(px(cssProperty(style, `padding-${side}`))).toBeGreaterThanOrEqual(radius * (1 - Math.SQRT1_2));
+    }
+  });
+
+  it.each(NARROW_TEXT_COLUMN_SHAPES)('%s は文字の列が細いので、文字をテキストボックスより一回り小さくして、2行まで図形の内側に収める', (shape) => {
+    expect(px(cssProperty(inserted(shape).added.style, 'font-size'))).toBeLessThan(TEXT_BOX_FONT_SIZE_PX);
+  });
+
+  it.each(WIDE_TEXT_AREA_SHAPES)('%s は文字を置く場所が広いので、テキストボックスと同じ大きさにする', (shape) => {
+    expect(cssProperty(inserted(shape).added.style, 'font-size')).toBe(`${TEXT_BOX_FONT_SIZE_PX}px`);
+  });
+});
