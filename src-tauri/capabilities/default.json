@@ -1,12 +1,23 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "main ウィンドウで src/platform が送るコマンドだけを許す（閉じる要求を聞く listen・unlisten、タイトルの set_title、確認のあとで閉じる destroy）",
+  "description": "main ウィンドウで src/platform が送るコマンドだけを許す（確かめる・知らせるは dialog の message）。fs のスコープは書かない（ダイアログで選んだファイルと、その隣の images/ だけが実行時に入る）",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-set-title",
-    "core:window:allow-destroy"
+    "core:window:allow-destroy",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "dialog:allow-message",
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file",
+    "fs:allow-stat",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    "fs:allow-mkdir",
+    "fs:allow-exists",
+    "allow-allow-images-folder-next-to"
   ]
 }

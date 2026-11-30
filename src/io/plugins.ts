@@ -1,15 +1,16 @@
 import { api } from '../plugin-api';
+import { platform } from '../platform';
 import { pluginFromModule, registerPlugin } from '../plugins/host';
 
 const report = (e: unknown) =>
-  window.alert(`プラグインを読み込めませんでした: ${e instanceof Error ? e.message : String(e)}`);
+  platform.tell(`プラグインを読み込めませんでした: ${e instanceof Error ? e.message : String(e)}`);
 
 async function load(url: string): Promise<string | null> {
   try {
     const mod: unknown = await import(/* @vite-ignore */ url);
     return registerPlugin(pluginFromModule(mod, api), 'external').name;
   } catch (e) {
-    report(e);
+    await report(e);
     return null;
   }
 }

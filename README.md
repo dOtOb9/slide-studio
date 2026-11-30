@@ -32,8 +32,13 @@ npm run tauri build   # リリース版とインストーラーを作る（署�
   Web 版の `npm run dev` は今までどおり、5173 が使われていれば次の番号で起動する。
 - 初回は Rust の依存を取ってくるので数分かかる（2回目からは変更した分だけ）。`npm run tauri build` の初回は、インストーラーを作る道具（NSIS・WiX）も取ってくる。
 - できるもの（`src-tauri/target/release/`）: `slide-studio.exe`（そのまま動く）、`bundle/nsis/slide-studio_<版>_x64-setup.exe`（インストーラー）、`bundle/msi/slide-studio_<版>_x64_en-US.msi`。
-- デスクトップ版だけの動き（`src/platform/`）: ウィンドウのタイトルに未保存の印（●）とファイル名を出す。保存していない変更があるとき、ウィンドウを閉じる前に確かめる（キャンセルで閉じない）。
-- ファイルを開く・保存する・images/ の読み書きは、今は Web 版と同じ（Edge と同じ File System Access API。ピッカーと許可の画面の文言は英語のまま）。
+- デスクトップ版だけの動き（`src/platform/`）:
+  - ウィンドウのタイトルに未保存の印（●）とファイル名を出す。保存していない変更があるとき、ウィンドウを閉じる前に確かめる（キャンセルで閉じない）。
+  - 開く・保存・書き出しは Windows の「開く」「名前を付けて保存」の画面で選ぶ。開いたファイルの隣の `images/` は、そのまま読み書きする
+    （「フォルダへのアクセスを許可」のボタンと、ブラウザの英語の許可の画面は出ない）。保存では `images/` が無ければ作る。
+  - 確かめる・知らせる画面は、タイトルが「Slide Studio」、ボタンが「OK」「キャンセル」のアプリの画面で出る。
+  - アプリが読み書きできるのは、その画面で選んだファイルと、その隣の `images/` だけ（ほかの場所は断る）。
+- Web 版（ブラウザ）の開く・保存・images/ の読み書きは今までどおり（File System Access API。無ければファイル選択とダウンロード）。
 
 ## ファイル形式（deck.html）
 
@@ -108,14 +113,21 @@ src/
     table/          表の挿入（行と列の数をます目で選ぶ）
     format/         書式（文字の大きさ・太字・斜体・揃え・文字の色・塗りを style に書く）
   io/             ← ファイルの読み書き（Elm でいう Cmd）
-    file.ts              File System Access API（無ければ input / ダウンロード）。images/ の読み書きも
+    fileAccess.ts        ファイルの読み書きの形（FileAccess。開く・images/ を読む・保存・書き出し）
+    file.ts              platform が選んだ FileAccess の関数を同じ名前で出すだけ
+    file.browser.ts      ブラウザ版の FileAccess。File System Access API（無ければ input / ダウンロード）。images/ の読み書きも
     images.ts            画像のハッシュ・表示用の Blob URL・埋め込み用の data URI
     commands.ts          開く・保存の手順（終わったら Msg を送る）
     plugins.ts           外部プラグインの読み込み（ファイル・URL から import()）
   platform/       ← ブラウザ版とデスクトップ版（Tauri）で違うところだけ（起動時に1回選ぶ）
     index.ts             isTauri() で browser / desktop のどちらかを選んで platform として渡す
-    browser.ts           document.title と beforeunload（今までどおり）
-    desktop.ts           それに加えて、ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）
+    types.ts             Platform の形（files・ask・tell・タイトル・閉じる前の確認）
+    browser.ts           document.title と beforeunload・window.confirm と alert・io/file.browser.ts（今までどおり）
+    desktop.ts           ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）。確かめる・知らせるは dialog の画面
+    desktopFiles.ts      デスクトップ版の FileAccess（開く・保存はネイティブの画面、読み書きは fs。開いたファイルの隣の images/）
+    desktopPaths.ts      \ と / の両方を扱うパスの道具
+    desktopFileApis.ts   本物の dialog・fs・Rust のコマンドへのつなぎ（テストでは偽物に差し替える）
+    desktopDialogs.ts    本物の dialog の ask・message へのつなぎ
   hooks/          ← DOM の出来事を Msg に変える
     useKeyboard.ts       キー入力
     useUnsavedGuard.ts   未保存の表示と、閉じるときの確認

@@ -76,12 +76,17 @@ export function lostImagesQuestion(count: number, browserOffersFolderAccessButto
 
 export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 
+export function tooLargeImageReason(bytes: number): string | null {
+  return bytes > MAX_IMAGE_BYTES ? `大きすぎます（${MAX_IMAGE_BYTES / 1024 / 1024}MB まで）` : null;
+}
+
 export function checkImageFile(value: unknown): string | null {
   if (typeof File === 'undefined' || !(value instanceof File)) return 'ファイルではありません';
   if (value.size === 0) return '空のファイルです';
   const browserCouldNotTellTypeFromExtension = value.type === '';
   if (!browserCouldNotTellTypeFromExtension && !value.type.startsWith('image/')) return `画像ではありません（${value.type}）`;
-  if (value.size > MAX_IMAGE_BYTES) return `大きすぎます（${MAX_IMAGE_BYTES / 1024 / 1024}MB まで）`;
+  const tooLarge = tooLargeImageReason(value.size);
+  if (tooLarge) return tooLarge;
   return null;
 }
 
