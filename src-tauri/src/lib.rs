@@ -5,13 +5,13 @@ use tauri_plugin_fs::FsExt;
 
 const IMAGE_FOLDER_NEXT_TO_DECK: &str = "images";
 
-fn has_no_relative_parts(path: &PathBuf) -> bool {
+fn is_absolute_without_dot_parts(path: &PathBuf) -> bool {
   path.is_absolute() && path.components().all(|part| !matches!(part, Component::ParentDir | Component::CurDir))
 }
 
 #[tauri::command]
 fn allow_images_folder_next_to<R: Runtime>(app: AppHandle<R>, deck_path: PathBuf) -> Result<(), String> {
-  if !has_no_relative_parts(&deck_path) {
+  if !is_absolute_without_dot_parts(&deck_path) {
     return Err(format!("absolute path without . or .. is required: {}", deck_path.display()));
   }
   let scope = app.fs_scope();
