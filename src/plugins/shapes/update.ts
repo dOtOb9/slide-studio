@@ -30,21 +30,20 @@ function clipPathPolygon(points: CssPoint[]): string {
   return `clip-path:polygon(${points.map(([x, y]) => `${x} ${y}`).join(', ')})`;
 }
 
-const TEXT_IN_ONE_CENTERED_COLUMN = 'display:grid; justify-content:center; text-align:center';
-const TEXT_IN_ONE_CENTERED_COLUMN_BECAUSE_CLIP_PATH_ALSO_CUTS_TEXT = TEXT_IN_ONE_CENTERED_COLUMN;
+const TEXT_IN_ONE_CENTERED_COLUMN_BECAUSE_CLIP_PATH_ALSO_CUTS_TEXT =
+  'display:grid; justify-content:center; text-align:center';
 
-function textInTheMiddle(columnPercent: number): string {
-  return `${TEXT_IN_ONE_CENTERED_COLUMN}; grid-template-columns:${percent(columnPercent)}; align-content:center`;
-}
-
-const RECT_TEXT = textInTheMiddle(100);
-
-const SQUARE_INSCRIBED_IN_ELLIPSE_PERCENT = Math.floor(100 * Math.SQRT1_2);
-const ELLIPSE_TEXT = textInTheMiddle(SQUARE_INSCRIBED_IN_ELLIPSE_PERCENT);
+const TEXT_IN_THE_MIDDLE_KEEPING_BOLD_AND_PASTED_SPANS_ON_ONE_LINE = 'align-content:center; text-align:center';
 
 const ROUNDRECT_RADIUS_PX = 40;
-const ROUNDED_CORNER_REACH_INSIDE_PX = Math.ceil(ROUNDRECT_RADIUS_PX * (1 - Math.SQRT1_2));
-const ROUNDRECT_TEXT = `${RECT_TEXT}; padding:${ROUNDED_CORNER_REACH_INSIDE_PX}px`;
+const TEXT_CLEAR_OF_EDGES_AND_ROUNDED_CORNERS_PX = Math.ceil(ROUNDRECT_RADIUS_PX * (1 - Math.SQRT1_2));
+
+const RECT_TEXT = `${TEXT_IN_THE_MIDDLE_KEEPING_BOLD_AND_PASTED_SPANS_ON_ONE_LINE}; padding:${TEXT_CLEAR_OF_EDGES_AND_ROUNDED_CORNERS_PX}px`;
+const ROUNDRECT_TEXT = RECT_TEXT;
+
+const ELLIPSE_DIAMETER_PX = 300;
+const ELLIPSE_SIDE_INSET_TO_INSCRIBED_SQUARE_PX = Math.ceil((ELLIPSE_DIAMETER_PX - ELLIPSE_DIAMETER_PX * Math.SQRT1_2) / 2);
+const ELLIPSE_TEXT = `${TEXT_IN_THE_MIDDLE_KEEPING_BOLD_AND_PASTED_SPANS_ON_ONE_LINE}; padding:0 ${ELLIPSE_SIDE_INSET_TO_INSCRIBED_SQUARE_PX}px`;
 
 const TRIANGLE_POINTS = percentPoints([
   [50, 0],
@@ -88,7 +87,7 @@ function polygonWithTextInside(points: CssPoint[], textPlacement: string): strin
 const TEMPLATES: Record<ShapeKind, Template> = {
   text: { tag: 'div', attrs: {}, style: fontSize(TEXT_BOX_FONT_SIZE_PX), html: 'テキスト', w: 600, h: 80 },
   rect: filledDiv('rect', RECT_TEXT, TEXT_BOX_FONT_SIZE_PX, 400, 300),
-  ellipse: filledDiv('ellipse', `border-radius:50%; ${ELLIPSE_TEXT}`, TEXT_BOX_FONT_SIZE_PX, 300, 300),
+  ellipse: filledDiv('ellipse', `border-radius:50%; ${ELLIPSE_TEXT}`, TEXT_BOX_FONT_SIZE_PX, ELLIPSE_DIAMETER_PX, ELLIPSE_DIAMETER_PX),
   arrow: {
     tag: 'svg',
     attrs: { 'data-shape': 'arrow', viewBox: '0 0 100 20', preserveAspectRatio: 'none' },

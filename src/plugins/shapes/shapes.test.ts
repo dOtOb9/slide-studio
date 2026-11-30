@@ -284,23 +284,41 @@ describe('図形に入れる文字の既定の大きさと色', () => {
 const SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT = ['rect', 'ellipse', 'roundrect'] as const;
 const NARROW_TEXT_COLUMN_SHAPES = ['triangle', 'star'] as const;
 const WIDE_TEXT_AREA_SHAPES = ['rect', 'ellipse', 'roundrect', 'callout'] as const;
+const LAYOUTS_THAT_MAKE_EACH_INLINE_CHILD_ITS_OWN_ITEM = ['grid', 'inline-grid', 'flex', 'inline-flex', '-webkit-box'];
 
 describe('塗りの図形に入れた文字の置き場所', () => {
   it.each(SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT)(
-    '%s も入れた文字を1列にして、図形の上下左右の中央に寄せる（左上に置くと円と角丸の角では白い文字が塗りの外に出て見えない）',
+    '%s も入れた文字を図形の上下左右の中央に寄せ、各行も中央揃えにする（左上に置くと円と角丸の角では白い文字が塗りの外に出て見えない）',
     (shape) => {
       const style = inserted(shape).added.style;
-      expect(cssProperty(style, 'display')).toBe('grid');
-      expect(cssProperty(style, 'grid-template-columns')).toMatch(/^\d+%$/);
-      expect(cssProperty(style, 'justify-content')).toBe('center');
       expect(cssProperty(style, 'align-content')).toBe('center');
       expect(cssProperty(style, 'text-align')).toBe('center');
     },
   );
 
-  it('円の文字の列は、円に内接する正方形の幅（約 70.7%）に収める', () => {
-    const column = parseFloat(cssProperty(inserted('ellipse').added.style, 'grid-template-columns'));
-    expect(column).toBeLessThanOrEqual(100 * Math.SQRT1_2);
+  it.each(SHAPES_WITHOUT_CLIP_PATH_THAT_TAKE_TEXT)(
+    '%s は、文字の途中の <b> や貼り付けた <span> を別の行（grid・flex の項目）にする display を使わない（Ctrl+B で太字にしても1行のまま）',
+    (shape) => {
+      expect(LAYOUTS_THAT_MAKE_EACH_INLINE_CHILD_ITS_OWN_ITEM).not.toContain(cssProperty(inserted(shape).added.style, 'display'));
+    },
+  );
+
+  it('円は、挿入したときの大きさで円に内接する正方形の幅に文字が収まるよう、左右の余白を px で空ける', () => {
+    const { added } = inserted('ellipse');
+    const diameter = added.rect.w!;
+    const insetOfInscribedSquare = (diameter - diameter * Math.SQRT1_2) / 2;
+    for (const side of ['left', 'right']) {
+      expect(px(cssProperty(added.style, `padding-${side}`))).toBeGreaterThanOrEqual(insetOfInscribedSquare);
+    }
+  });
+
+  it('四角も、左揃え・右揃えにした文字が塗りの縁に触れないよう、角丸の四角と同じ余白を px で空ける', () => {
+    const rect = inserted('rect').added.style;
+    const roundrect = inserted('roundrect').added.style;
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(px(cssProperty(rect, `padding-${side}`))).toBeGreaterThan(0);
+      expect(cssProperty(rect, `padding-${side}`)).toBe(cssProperty(roundrect, `padding-${side}`));
+    }
   });
 
   it('角丸の四角は、角の丸みが内側に食い込む分（半径 × (1 - 1/√2)）以上の余白を px で空ける', () => {
