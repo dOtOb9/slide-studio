@@ -1,4 +1,5 @@
 import type { Window as TauriWindow } from '@tauri-apps/api/window';
+import type { FileAccess } from '../io/fileAccess';
 import { keepPageOpenWhileUnsaved } from './browser';
 import type { Platform, StopGuarding } from './types';
 
@@ -31,9 +32,10 @@ function askBeforeClosingWindowWhileUnsaved(
   };
 }
 
-export function createDesktopPlatform(appWindow: DesktopWindow, page: Window = window): Platform {
+export function createDesktopPlatform(appWindow: DesktopWindow, files: FileAccess, page: Window = window): Platform {
   return {
     kind: 'desktop',
+    files,
     showWindowTitle: (title) => {
       page.document.title = title;
       appWindow.setTitle(title).catch((e: unknown) => console.warn('ウィンドウのタイトルを変えられませんでした', e));

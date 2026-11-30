@@ -3,6 +3,9 @@ import type { CloseRequestedEvent } from '@tauri-apps/api/window';
 import { createBrowserPlatform } from './browser';
 import { createDesktopPlatform, DISCARD_UNSAVED_AND_CLOSE_QUESTION, type DesktopWindow } from './desktop';
 import type { Platform, StopGuarding } from './types';
+import { browserFileAccess } from '../io/file.browser';
+
+const filesNotUsedByTheseTests = browserFileAccess;
 
 type CloseHandler = (event: CloseRequestedEvent) => void | Promise<void>;
 
@@ -81,7 +84,7 @@ describe('ブラウザ版の platform（今までどおりの振る舞い）', (
 describe('デスクトップ版の platform（Tauri のウィンドウは偽物）', () => {
   it('タイトルは document.title とウィンドウのタイトルの両方に出す（● も含めて）', () => {
     const fake = fakeDesktopWindow();
-    createDesktopPlatform(fake.appWindow).showWindowTitle('● deck.html - Slide Studio');
+    createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests).showWindowTitle('● deck.html - Slide Studio');
     expect(document.title).toBe('● deck.html - Slide Studio');
     expect(fake.titles).toEqual(['● deck.html - Slide Studio']);
   });
@@ -89,7 +92,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
   it('ウィンドウのタイトルを変えられなくても落ちず、理由をコンソールに出す', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const appWindow: DesktopWindow = { ...fakeDesktopWindow().appWindow, setTitle: () => Promise.reject(new Error('not allowed')) };
-    createDesktopPlatform(appWindow).showWindowTitle('a');
+    createDesktopPlatform(appWindow, filesNotUsedByTheseTests).showWindowTitle('a');
     await flushPromises();
     expect(document.title).toBe('a');
     expect(warn).toHaveBeenCalled();
@@ -98,7 +101,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
   it('保存していない変更が無ければ、確かめずにそのまま閉じる', async () => {
     const fake = fakeDesktopWindow();
     const confirm = vi.spyOn(window, 'confirm');
-    guarded(createDesktopPlatform(fake.appWindow), () => false);
+    guarded(createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests), () => false);
     await flushPromises();
     expect(await fake.requestClose()).toEqual({ closes: true });
     expect(confirm).not.toHaveBeenCalled();
@@ -107,7 +110,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
   it('保存していない変更があれば今の文言で確かめ、キャンセルなら閉じない', async () => {
     const fake = fakeDesktopWindow();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    guarded(createDesktopPlatform(fake.appWindow), () => true);
+    guarded(createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests), () => true);
     await flushPromises();
     expect(await fake.requestClose()).toEqual({ closes: false });
     expect(confirm).toHaveBeenCalledWith(DISCARD_UNSAVED_AND_CLOSE_QUESTION);
@@ -116,7 +119,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
   it('保存していない変更があっても、OK なら閉じる', async () => {
     const fake = fakeDesktopWindow();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    guarded(createDesktopPlatform(fake.appWindow), () => true);
+    guarded(createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests), () => true);
     await flushPromises();
     expect(await fake.requestClose()).toEqual({ closes: true });
   });
@@ -125,7 +128,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
     const fake = fakeDesktopWindow();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     let unsaved = false;
-    guarded(createDesktopPlatform(fake.appWindow), () => unsaved);
+    guarded(createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests), () => unsaved);
     await flushPromises();
     unsaved = true;
     expect(await fake.requestClose()).toEqual({ closes: false });
@@ -134,7 +137,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
 
   it('再読み込みでも消えないよう、beforeunload の止め方もブラウザ版と同じに残す', () => {
     const fake = fakeDesktopWindow();
-    const stop = guarded(createDesktopPlatform(fake.appWindow), () => true);
+    const stop = guarded(createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests), () => true);
     expect(beforeUnloadIsCancelled()).toBe(true);
     stop();
     expect(beforeUnloadIsCancelled()).toBe(false);
@@ -143,7 +146,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
   it('止めると、閉じるときの確認も外れる（登録が終わる前に止めても外れる）', async () => {
     const fake = fakeDesktopWindow();
     const confirm = vi.spyOn(window, 'confirm');
-    const platform = createDesktopPlatform(fake.appWindow);
+    const platform = createDesktopPlatform(fake.appWindow, filesNotUsedByTheseTests);
     const stopAfterRegistered = guarded(platform, () => true);
     await flushPromises();
     stopAfterRegistered();
@@ -162,7 +165,7 @@ describe('デスクトップ版の platform（Tauri のウィンドウは偽物�
       ...fakeDesktopWindow().appWindow,
       onCloseRequested: () => Promise.reject(new Error('not allowed')),
     };
-    const stop = guarded(createDesktopPlatform(appWindow), () => true);
+    const stop = guarded(createDesktopPlatform(appWindow, filesNotUsedByTheseTests), () => true);
     await flushPromises();
     stop();
     expect(warn).toHaveBeenCalled();

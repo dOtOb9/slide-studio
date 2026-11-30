@@ -1,3 +1,5 @@
+import { browserFileAccess } from '../io/file.browser';
+import type { FileAccess } from '../io/fileAccess';
 import type { Platform, StopGuarding } from './types';
 
 export function keepPageOpenWhileUnsaved(page: Window, hasUnsavedChanges: () => boolean): StopGuarding {
@@ -8,9 +10,10 @@ export function keepPageOpenWhileUnsaved(page: Window, hasUnsavedChanges: () => 
   return () => page.removeEventListener('beforeunload', onBeforeUnload);
 }
 
-export function createBrowserPlatform(page: Window = window): Platform {
+export function createBrowserPlatform(page: Window = window, files: FileAccess = browserFileAccess): Platform {
   return {
     kind: 'browser',
+    files,
     showWindowTitle: (title) => {
       page.document.title = title;
     },
