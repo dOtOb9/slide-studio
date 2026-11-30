@@ -23,13 +23,23 @@ const report = (what: string, e: unknown) =>
 
 export async function openDeck() {
   if (isDirty(getModel()) && !(await platform.ask('保存していない変更があります。破棄して開きますか？'))) return;
+  let result: Awaited<ReturnType<typeof openFile>>;
   try {
-    const result = await openFile();
+    result = await openFile();
     if (!result) return;
     dispatch({ type: 'DeckLoaded', deck: parseDeck(result.html), fileName: result.name, canReadFolder: result.canReadFolder });
-    if (result.folderAlreadyGranted) await loadMissingImages();
   } catch (e) {
     await report('開く', e);
+    return;
+  }
+  if (result.folderAlreadyGranted) await loadMissingImagesOfOpenedDeck();
+}
+
+async function loadMissingImagesOfOpenedDeck() {
+  try {
+    await loadMissingImages();
+  } catch (e) {
+    await report('画像の読み込みが', e);
   }
 }
 

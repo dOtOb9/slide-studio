@@ -113,6 +113,15 @@ describe('確かめる・知らせるは platform を通し、答えが Promise 
     expect(fake.platform.tell).toHaveBeenCalledWith('開くできませんでした: forbidden path');
   });
 
+  it('開いた後で images/ を読めなくても、ファイルは開いたまま「画像の読み込みができませんでした」と知らせる（開けなかったとは言わない。audit-1 #2）', async () => {
+    fake.files.openFile.mockResolvedValue({ html: DECK_USING_AN_IMAGE_NOT_LOADED_YET, name: 'b.html', canReadFolder: false, folderAlreadyGranted: true });
+    fake.files.readImageFiles.mockRejectedValue(new Error('forbidden path'));
+    await openDeck();
+    expect(getModel().fileName).toBe('b.html');
+    expect(fake.platform.tell).toHaveBeenCalledWith('画像の読み込みができませんでした: forbidden path');
+    expect(fake.platform.tell).not.toHaveBeenCalledWith(expect.stringContaining('開くできませんでした'));
+  });
+
   it('window.confirm と window.alert は使わない', async () => {
     const confirm = vi.spyOn(window, 'confirm');
     const alert = vi.spyOn(window, 'alert');
