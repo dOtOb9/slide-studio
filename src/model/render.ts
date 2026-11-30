@@ -44,11 +44,13 @@ function withoutSizeVariablesWrittenInFile(style: string): string {
   return kept.length === declarations.length ? style : kept.join(';').trim();
 }
 
+const IMPORTANT_SO_NO_EARLIER_DECLARATION_WINS_HOWEVER_IT_IS_SPELLED = '!important';
+
 function sizeVariablesKnownFromRect(rect: Partial<Rect>): string {
   const parts: string[] = [];
   for (const [key, name] of Object.entries(ELEMENT_SIZE_VARIABLES) as [keyof Rect, string][]) {
     const v = rect[key];
-    if (v !== undefined) parts.push(`${name}:${v}px`);
+    if (v !== undefined) parts.push(`${name}:${v}px ${IMPORTANT_SO_NO_EARLIER_DECLARATION_WINS_HOWEVER_IT_IS_SPELLED}`);
   }
   return parts.join('; ');
 }
@@ -61,8 +63,8 @@ export function renderSlideHtml(deck: Deck, slide: Slide, resolveSrc?: ResolveSr
       .map(withoutSizeVariablesWrittenInFile)
       .filter(Boolean)
       .join('; ');
-    const sizeVariablesLastSoNothingWrittenBeforeCanOverride = sizeVariablesKnownFromRect(rect);
-    const style = [styleText(rect, layoutStyleThenSlideStyleSoSlideWins), sizeVariablesLastSoNothingWrittenBeforeCanOverride]
+    const importantSizeVariablesLastSoTheyWinAmongImportant = sizeVariablesKnownFromRect(rect);
+    const style = [styleText(rect, layoutStyleThenSlideStyleSoSlideWins), importantSizeVariablesLastSoTheyWinAmongImportant]
       .filter(Boolean)
       .join('; ');
     const attrs: Record<string, string> = { ...elementAttrs(el, resolveSrc), 'data-id': el.id };

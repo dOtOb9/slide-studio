@@ -383,7 +383,7 @@ describe('API 1.7（描いた要素の大きさを CSS の変数 --el-w / --el-h
     );
     update(setup(), { type: 'old/Drawn' });
     expect(drawn).toContain('left:1240px; top:300px; width:520px; height:520px; ');
-    expect(drawn).toMatch(/; --el-w:520px; --el-h:520px"/);
+    expect(drawn).toMatch(/; --el-w:520px !important; --el-h:520px !important"/);
   });
 
   it('1.7 のプラグインは style に var(--el-w) を書いて、要素の大きさに比べた余白にできる', () => {
@@ -403,7 +403,7 @@ describe('API 1.7（描いた要素の大きさを CSS の変数 --el-w / --el-h
     const host = document.createElement('div');
     host.innerHTML = api.renderSlideHtml(after.deck, after.deck.slides[2]);
     const circle = host.querySelector<HTMLElement>(`[data-id="${after.deck.slides[2].elements[2].id}"]`)!;
-    expect(circle.getAttribute('style')).toBe('left:1240px; top:300px; width:520px; height:520px; padding:0 calc(var(--el-w) * 0.25); --el-w:520px; --el-h:520px');
+    expect(circle.getAttribute('style')).toBe('left:1240px; top:300px; width:520px; height:520px; padding:0 calc(var(--el-w) * 0.25); --el-w:520px !important; --el-h:520px !important');
   });
 });
 

@@ -33,7 +33,7 @@ const renderedStyle = (deck: Deck, id: string) => renderedElement(deck, id).getA
 describe('要素の大きさの CSS の変数（--el-w / --el-h）', () => {
   it('ファイルに書かれた幅と高さを、今までの style の後ろに --el-w / --el-h として足す', () => {
     const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: TRIANGLE_STYLE, attrs: { 'data-shape': 'triangle' } })]);
-    expect(renderedStyle(deck, 'tri')).toBe(`left:10px; top:20px; width:360px; height:300px; ${TRIANGLE_STYLE}; --el-w:360px; --el-h:300px`);
+    expect(renderedStyle(deck, 'tri')).toBe(`left:10px; top:20px; width:360px; height:300px; ${TRIANGLE_STYLE}; --el-w:360px !important; --el-h:300px !important`);
   });
 
   it('描いた要素の style から、変数が要素の大きさ（px）として読める', () => {
@@ -45,7 +45,12 @@ describe('要素の大きさの CSS の変数（--el-w / --el-h）', () => {
 
   it('プレースホルダーは、レイアウトから受け継いだ大きさとスライドでの上書きを合わせた大きさにする', () => {
     const deck = deckWith([element('body', { ph: 'body', rect: { w: 1000 }, html: '本文' })]);
-    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1000px; height:740px; font-size:40px; --el-w:1000px; --el-h:740px');
+    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1000px; height:740px; font-size:40px; --el-w:1000px !important; --el-h:740px !important');
+  });
+
+  it('プレースホルダーにスライドで px でない幅（width:auto）を書いても、変数はレイアウトから受け継いだ大きさのまま（実際の幅とずれる。README に書いた振る舞い）', () => {
+    const deck = deckWith([element('body', { ph: 'body', rect: {}, style: 'width:auto' })]);
+    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1680px; height:740px; font-size:40px; width:auto; --el-w:1680px !important; --el-h:740px !important');
   });
 
   it('大きさがファイルに無い要素には変数を書かない（描くときに測らない。サムネイルと書き出しは測れないため、画面と見た目がずれないように）', () => {
@@ -55,14 +60,14 @@ describe('要素の大きさの CSS の変数（--el-w / --el-h）', () => {
 
   it('幅か高さの片方だけがファイルにあれば、ある方の変数だけを書く', () => {
     const deck = deckWith([element('wide', { rect: { x: 0, y: 0, w: 400 } }), element('tall', { rect: { h: 90 } })]);
-    expect(renderedStyle(deck, 'wide')).toBe('left:0px; top:0px; width:400px; --el-w:400px');
-    expect(renderedStyle(deck, 'tall')).toBe('height:90px; --el-h:90px');
+    expect(renderedStyle(deck, 'wide')).toBe('left:0px; top:0px; width:400px; --el-w:400px !important');
+    expect(renderedStyle(deck, 'tall')).toBe('height:90px; --el-h:90px !important');
   });
 
   it('リサイズで rect が変わると、次に描いた変数も新しい大きさになる', () => {
     const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: TRIANGLE_STYLE })]);
     const resized = updateElement(deck, 's1', 'tri', { rect: { w: 720, h: 600 } });
-    expect(renderedStyle(resized, 'tri')).toMatch(/; --el-w:720px; --el-h:600px$/);
+    expect(renderedStyle(resized, 'tri')).toMatch(/; --el-w:720px !important; --el-h:600px !important$/);
   });
 
   it('見本の deck のすべての要素で、変数の値が描いた width / height と同じ', () => {
@@ -91,7 +96,7 @@ describe('ファイルに書かれた --el-w / --el-h（外から来る値）', 
 
   it('描くときは捨てて、土台が要素の大きさで書いた値だけにする（!important でも）', () => {
     const deck = deckWith([element('tri', { rect: { x: 10, y: 20, w: 360, h: 300 }, style: written })]);
-    expect(renderedStyle(deck, 'tri')).toBe(`left:10px; top:20px; width:360px; height:300px; ${TRIANGLE_STYLE}; --el-w:360px; --el-h:300px`);
+    expect(renderedStyle(deck, 'tri')).toBe(`left:10px; top:20px; width:360px; height:300px; ${TRIANGLE_STYLE}; --el-w:360px !important; --el-h:300px !important`);
   });
 
   it('大きさがファイルに無い要素でも捨てる（変数は「要素の大きさ」か「無い」のどちらか）', () => {
@@ -99,19 +104,30 @@ describe('ファイルに書かれた --el-w / --el-h（外から来る値）', 
     expect(renderedStyle(deck, 'free')).toBe('left:0px; top:0px; color:red');
   });
 
+  it('大きさのある要素では、土台の変数を !important 付きで一番後ろに書くので、前にコメントやエスケープを付けて書いた !important にも勝つ（!important 同士は後ろが勝つ。jsdom は先の !important を残すので、computed の値は Edge で確かめた）', () => {
+    const written = '/**/--el-w:10px !important; --el\\-h:20px !important; color:red';
+    const deck = deckWith([element('tri', { rect: { x: 0, y: 0, w: 360, h: 300 }, style: written })]);
+    expect(renderedStyle(deck, 'tri')).toBe(`left:0px; top:0px; width:360px; height:300px; ${written}; --el-w:360px !important; --el-h:300px !important`);
+  });
+
+  it('名前を文字のまま比べるので、コメントやエスケープを付けて書いたものまでは捨てない（大きさの無い要素では、その値が残る。人や AI がわざわざ書いたものなので、落ちずに見た目が変わるだけ）', () => {
+    const deck = deckWith([element('free', { rect: { x: 0, y: 0 }, style: '/**/--el-w:10px; --el\\-h:20px; color:red' })]);
+    expect(renderedStyle(deck, 'free')).toBe('left:0px; top:0px; /**/--el-w:10px; --el\\-h:20px; color:red');
+  });
+
   it('レイアウトのプレースホルダーに書かれたものも捨てる', () => {
     const deck = deckWith([element('body', { ph: 'body', rect: {} })], '--el-h:1px; font-size:40px');
-    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1680px; height:740px; font-size:40px; --el-w:1680px; --el-h:740px');
+    expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1680px; height:740px; font-size:40px; --el-w:1680px !important; --el-h:740px !important');
   });
 
   it('値の中の引用符や括弧の中の ; で宣言を切り違えない', () => {
     const deck = deckWith([element('tri', { rect: { w: 360 }, style: `--el-w:url("a;b"); --el-h:calc(1px; 2px); color:red` })]);
-    expect(renderedStyle(deck, 'tri')).toBe('width:360px; color:red; --el-w:360px');
+    expect(renderedStyle(deck, 'tri')).toBe('width:360px; color:red; --el-w:360px !important');
   });
 
   it('名前が違う変数（大文字の --EL-W、--el-width など）は別の変数なので残す', () => {
     const deck = deckWith([element('tri', { rect: { w: 360 }, style: '--EL-W:1px; --el-width:2px' })]);
-    expect(renderedStyle(deck, 'tri')).toBe('width:360px; --EL-W:1px; --el-width:2px; --el-w:360px');
+    expect(renderedStyle(deck, 'tri')).toBe('width:360px; --EL-W:1px; --el-width:2px; --el-w:360px !important');
   });
 
   it('Deck とファイルには書かれたまま残す（読み込み→書き出し→読み込み で変わらない）', () => {
