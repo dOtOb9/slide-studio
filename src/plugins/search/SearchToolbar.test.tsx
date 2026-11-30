@@ -12,6 +12,12 @@ import sample from '../../samples/sample-deck.html?raw';
 import { registerPlugin } from '../host';
 import { LABELS, TEXT_INPUT_TYPE_THAT_TURNS_APP_SHORTCUTS_OFF } from './panel';
 import { SearchToolbar } from './SearchToolbar';
+import { searchStatusOf } from './update';
+
+vi.mock('./update', async (importActual) => {
+  const actual = await importActual<typeof import('./update')>();
+  return { ...actual, searchStatusOf: vi.fn(actual.searchStatusOf) };
+});
 
 registerPlugin(search, 'builtin');
 
@@ -145,5 +151,21 @@ describe('SearchToolbar（検索と置換の部品）', () => {
     await act(async () => button(LABELS.toggle).click());
     await act(async () => button(LABELS.toggle).click());
     expect(input(LABELS.query).value).toBe('data');
+  });
+
+  it('閉じている間は、検索する文字が残っていても Deck が変わるたびに数え直さない（ドラッグを重くしない）', async () => {
+    const m0 = sampleModel();
+    await render(m0, () => {});
+    await act(async () => button(LABELS.toggle).click());
+    await type(LABELS.query, 'data');
+    await act(async () => button(LABELS.toggle).click());
+    vi.mocked(searchStatusOf).mockClear();
+    const moved = update(m0, { type: 'SlideAdded', after: 0, layout: 'blank' });
+    expect(moved.deck).not.toBe(m0.deck);
+    await render(moved, () => {});
+    expect(searchStatusOf).not.toHaveBeenCalled();
+    await act(async () => button(LABELS.toggle).click());
+    expect(searchStatusOf).toHaveBeenCalled();
+    expect(status()).toBe('4 件');
   });
 });

@@ -16,7 +16,7 @@ export function SearchToolbar({ model, dispatch }: PluginViewProps) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
   const { deck, plugins } = model;
-  const status = useMemo(() => searchStatusOf(deck, plugins, query), [deck, plugins, query]);
+  const status = useMemo(() => (open ? searchStatusOf(deck, plugins, query) : null), [open, deck, plugins, query]);
   const nothingToSearch = query === '';
   const send = (msg: SearchMsg) => dispatch(msg);
   const findNext = () => send({ type: 'search/NextRequested', query });
@@ -77,7 +77,7 @@ export function SearchToolbar({ model, dispatch }: PluginViewProps) {
             />
             {iconButton(LABELS.next, ArrowDown, findNext)}
             <span className="search-status" role="status">
-              {statusText(query, status)}
+              {status && statusText(query, status)}
             </span>
           </div>
           <div className="search-row">
