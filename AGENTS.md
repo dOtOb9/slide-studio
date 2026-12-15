@@ -27,7 +27,7 @@ npm run tauri build  # デスクトップ版のリリース版とインストー
 PR ではもう1つ、`.github/workflows/pr-review-record.yml` が PR の本文に「監査役のレビュー」の記録があるかを確かめる（Draft は対象外。下記「PR の本文」。検査は `scripts/check-pr-body.mjs`）。
 
 `v*` のタグの push では `.github/workflows/release.yml` がインストーラーを作り、Release の下書きに付ける（手順は README「リリースの手順」。検査と latest.json は `scripts/release.mjs`）。
-タグを付ける・下書きを公開するのはオーナーだけ。版は `package.json` だけに書く。外部の action は完全なコミット SHA で固定し、版は `name:` に書く。
+タグを付ける・下書きを公開するのはオーナーだけ。版は `package.json` だけに書く。署名の秘密を使う `release.yml` では、外部の action を完全なコミット SHA で固定し、版は `name:` に書く。
 
 **main のブランチ保護**（オーナーの決定 2026-11-17）: 必須のステータスは `check-body`（pr-review-record のジョブ）と `pr-ci-audit` の2つで、管理者にも適用する。
 - `pr-ci-audit` は GitHub Actions ではなく、**制御役が付ける印**（commit status）。PR・CI の監査役が「マージしてよい」と判定し、報告に書いた完全な SHA が

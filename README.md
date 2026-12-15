@@ -47,12 +47,19 @@ npm run tauri build   # リリース版とインストーラーを作る（署�
 利用者に届くのは、下書きを公開してから。
 
 1. 版を上げて（`npm version 0.2.0 --no-git-tag-version`）、PR で main に入れる。版を書く場所は `package.json` だけ。
-2. main の先頭に同じ版のタグを付けて push する（`git tag v0.2.0` → `git push origin v0.2.0`）。
+   最初のリリースは、今の版のまま `v0.1.0` でよい（この手順は飛ばす）。
+2. 手元の main を最新にしてから（`git switch main` → `git pull`）、その先頭に同じ版のタグを付けて push する（`git tag v0.2.0` → `git push origin v0.2.0`）。
    タグと版が違う・main に入っていない・署名の秘密が空のときは、ビルドの前に止まる。
 3. できた下書きに、`slide-studio_0.2.0_x64-setup.exe`・`.sig`・`latest.json` の3つがあることを見て、説明を書いて公開する。
    「プレリリース」には**しない**（`releases/latest` がその版を指さず、更新が届かない）。
 
-更新の署名に使う秘密の鍵をなくすと、入れてもらったアプリに更新を届けられなくなる。
+途中で失敗したとき（まだ公開していない版だけ。公開した版のタグは消さず、次の版を出す）:
+
+- タグを間違えた・直しが要る: タグを消し（`git push origin :refs/tags/v0.2.0` → `git tag -d v0.2.0`）、main を直してから付け直す。
+- 下書きが残っている: GitHub の Releases でその下書きを消してから、Actions の画面で「Re-run」を押すか、タグを付け直す（同じ版の Release があると止まる）。
+
+更新の署名には、GitHub の Secrets の `TAURI_SIGNING_PRIVATE_KEY`（秘密の鍵）と `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`（そのパスワード）を使う。
+Secrets に入れた値は後から読み出せないので、**鍵とパスワードの両方の控え**を安全な所に取っておく。どちらかをなくすと、入れてもらったアプリに更新を届けられなくなる。
 
 ## ファイル形式（deck.html）
 
