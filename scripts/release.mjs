@@ -4,6 +4,13 @@ import { pathToFileURL } from 'node:url';
 
 const RELEASE_DOWNLOADS = 'https://github.com/dOtOb9/slide-studio/releases/download';
 const INSTALLER_FOLDER = 'src-tauri/target/release/bundle/nsis';
+const GENERATED_INSTALLER_SCRIPT = 'src-tauri/target/release/nsis/x64/installer.nsi';
+const HOOK_THEN_FORCED_CLOSE_WHEN_INSTALLING_THEN_WHEN_UNINSTALLING = [
+  'NSIS_HOOK_PREINSTALL',
+  'CheckIfAppIsRunning',
+  'NSIS_HOOK_PREUNINSTALL',
+  'CheckIfAppIsRunning',
+];
 const THREE_NUMBERS = /^\d+\.\d+\.\d+$/;
 const ALGORITHM_BYTES = 2;
 const KEY_ID_BYTES = 8;
@@ -59,6 +66,12 @@ export function signatureProblem({ file, signature, pubkey, version }) {
   return null;
 }
 
+export function installerHookProblem(installerScript) {
+  const order = [...installerScript.matchAll(/!insertmacro (NSIS_HOOK_PREINSTALL|NSIS_HOOK_PREUNINSTALL|CheckIfAppIsRunning)\b/g)].map((m) => m[1]);
+  if (order.join() === HOOK_THEN_FORCED_CLOSE_WHEN_INSTALLING_THEN_WHEN_UNINSTALLING.join()) return null;
+  return `インストーラーの台本で、hook が強制終了より前に走らない（開いているアプリを黙って終わらせるおそれ）: ${order.join(' → ')}`;
+}
+
 export const installerFileName = (version) => `slide-studio_${version}_x64-setup.exe`;
 
 export function latestJson({ version, signature }) {
@@ -96,10 +109,13 @@ function writeLatestJson(pubkey = readPubkey()) {
   const version = readVersion();
   const installer = `${INSTALLER_FOLDER}/${installerFileName(version)}`;
   const signature = readFileSync(`${installer}.sig`, 'utf8').trim();
-  const problem = signatureProblem({ file: readFileSync(installer), signature, pubkey, version });
-  if (problem) failWith([problem]);
+  const problems = [
+    signatureProblem({ file: readFileSync(installer), signature, pubkey, version }),
+    installerHookProblem(readFileSync(GENERATED_INSTALLER_SCRIPT, 'utf8')),
+  ].filter((problem) => problem !== null);
+  if (problems.length > 0) failWith(problems);
   writeFileSync(`${INSTALLER_FOLDER}/latest.json`, `${JSON.stringify(latestJson({ version, signature }), null, 2)}\n`);
-  console.log(`署名を確かめて latest.json を書いた（版 ${version}）。`);
+  console.log(`署名とインストーラーの台本を確かめて latest.json を書いた（版 ${version}）。`);
 }
 
 const runDirectlyByNodeNotImportedByTest = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

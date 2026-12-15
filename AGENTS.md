@@ -105,6 +105,8 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
     - **アプリの更新**: Windows の updater は `install` の中でアプリを `exit` させ、閉じる前の確認を通らない。失うものが無いことは
       `AppUpdateInstallRequested` を受けた update（`app/appUpdate.ts`）だけが決め、`installing` になったときだけ `installAndRestart` を呼ぶ。
       `installing` のあいだは Deck の変更を受けない。ファイルを書く Cmd を足したら `io/fileWrites.ts` の `writeFileUnlessAppIsQuitting` を通す（書きかけで終わらせないため）。
+    - **ほかのプロセス**: アプリは同時にいくつも開ける。Tauri のインストーラーは同じ exe のプロセスを強制で終わらせる（`/P` と `/S` では確かめない）ので、
+      その前に走る hook（`src-tauri/installer/hooks.nsh`）が、すべて閉じられるまで待つ。hook が先に走ることは、リリースのときに `scripts/release.mjs` が台本で確かめる。
     - **確かめる・知らせる**は `platform.ask`・`platform.tell`（どちらも Promise）を await する。`window.confirm`・`window.alert` を io・platform で使わない。
       dialog プラグインを登録すると `window.confirm` が async に差し替わり、Promise（常に真）が返って `!window.confirm(...)` が素通りになるため。
       `saveFile` の `proceed` も Promise を返す。
@@ -130,7 +132,7 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
   `@ts-nocheck` は許さない。指示に説明を足さない（`// @vite-ignore: 理由`、`// @ts-expect-error 理由`、`// eslint-disable-next-line x -- 理由` は説明つきのコメントとして落ちる）。
   理由が要るなら、指示を使わずに済む形にするか、名前・テスト名で表す。
 - `src/no-comments.test.ts` が、TypeScript のパーサーで本当のコメントだけを数えて確かめている（文字列・テンプレート・正規表現・JSX の文字の中の `//` は数えない）。
-  CSS・HTML・ワークフローの YAML（行末の `#` も。引用符の中は数えない）・`src-tauri` の Rust（文字列の中の `//` と `#![…]` の属性は数えない）・`Cargo.toml` は単純な一致で確かめる。新しい種類のコードのファイルを足したら、その glob に入るか確かめる。
+  CSS・HTML・ワークフローの YAML（行末の `#` も。引用符の中は数えない）・`src-tauri` の Rust（文字列の中の `//` と `#![…]` の属性は数えない）・インストーラーの hook（`.nsh`）・`Cargo.toml` は単純な一致で確かめる。新しい種類のコードのファイルを足したら、その glob に入るか確かめる。
 
 ### 外から来る値（Step 6 の再発防止）
 

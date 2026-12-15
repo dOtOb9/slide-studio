@@ -49,7 +49,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: 署名をアプリの公開鍵で確かめ、latest.json を作る
+      - name: 署名と、開いているアプリを黙って終わらせないことを確かめ、latest.json を作る
         run: node scripts/release.mjs latest-json
       - name: Release の下書きを作る
         working-directory: src-tauri/target/release/bundle/nsis

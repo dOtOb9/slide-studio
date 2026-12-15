@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { installerFileName, latestJson, problemsBeforeBuild, signatureProblem } from './release.mjs';
+import { installerFileName, installerHookProblem, latestJson, problemsBeforeBuild, signatureProblem } from './release.mjs';
 
 function minisignKeyPair(keyId = Buffer.from('12345678')) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -86,6 +86,25 @@ describe('署名の確かめ（アプリの公開鍵で確かめられないも�
   it('書き換えた trusted comment は断る', () => {
     const text = Buffer.from(key.signFile(INSTALLER, COMMENT), 'base64').toString().replace('version:1.2.3', 'version:1.2.4');
     expect(check({ signature: Buffer.from(text).toString('base64'), version: '1.2.4' })).not.toBeNull();
+  });
+});
+
+describe('インストーラーの台本の確かめ（Tauri の版を上げてテンプレートが変わっても、開いているアプリを黙って終わらせないように）', () => {
+  const ASK = { install: '!insertmacro NSIS_HOOK_PREINSTALL', uninstall: '!insertmacro NSIS_HOOK_PREUNINSTALL' };
+  const KILL = '!insertmacro CheckIfAppIsRunning "x"';
+  const script = (install, uninstall) => [...install, ...uninstall].join('\n');
+
+  it('入れるときも消すときも、hook が強制終了より前にあれば通る', () => {
+    expect(installerHookProblem(script([ASK.install, KILL], [ASK.uninstall, KILL]))).toBeNull();
+  });
+
+  it.each([
+    ['hook が無い', script([KILL], [KILL])],
+    ['入れるときの hook が後', script([KILL, ASK.install], [ASK.uninstall, KILL])],
+    ['消すときの hook が後', script([ASK.install, KILL], [KILL, ASK.uninstall])],
+    ['強制終了の場所が変わった', script([ASK.install], [ASK.uninstall])],
+  ])('%s なら断る', (_, text) => {
+    expect(installerHookProblem(text)).toContain('hook');
   });
 });
 

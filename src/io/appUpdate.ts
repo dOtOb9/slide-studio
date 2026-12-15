@@ -10,7 +10,8 @@ const dispatch = (msg: Msg) => useStore.getState().dispatch(msg);
 
 const updateQuestion = ({ version, currentVersion }: AvailableUpdate) =>
   `新しい版 ${version} があります（今は ${currentVersion}）。更新しますか？\n\n` +
-  'ダウンロードが終わると、アプリを閉じて更新し、開き直します。保存していない変更があれば、閉じずに待ちます。';
+  'ダウンロードが終わると、アプリを閉じて更新し、開き直します。保存していない変更があれば、閉じずに待ちます。\n' +
+  'ほかにも Slide Studio を開いていれば、保存して閉じてください。';
 
 const SAVE_THEN_PRESS_AGAIN =
   '更新の準備ができました。保存していない変更か、途中の作業があるので、まだ更新していません。\n\n保存してから、もう一度更新のボタンを押してください。';
