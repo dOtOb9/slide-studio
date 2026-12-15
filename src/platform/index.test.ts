@@ -192,7 +192,7 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
     await update!.installAndRestart().catch(() => {});
     const argsOf = (cmd: string) => calls.find((c) => c.cmd === cmd)?.args;
     expect(argsOf('plugin:updater|check')).toEqual({ timeout: 15_000, headers: undefined });
-    expect(argsOf('plugin:updater|download')).toEqual({ rid: UPDATE_RID, headers: undefined, onEvent: expect.anything() });
+    expect(argsOf('plugin:updater|download')).toEqual({ rid: UPDATE_RID, timeout: 600_000, headers: undefined, onEvent: expect.anything() });
     expect(argsOf('plugin:updater|install')).toEqual({ updateRid: UPDATE_RID, bytesRid: DOWNLOADED_BYTES_RID });
   });
 

@@ -59,6 +59,12 @@ describe('デスクトップ版の更新の確かめ', () => {
     expect(await percentsFor(0)).toEqual([null, null]);
   });
 
+  it('通信が止まったままにならないよう、ダウンロードの全体に時間の上限を付ける', async () => {
+    const update = pluginUpdate();
+    await (await checkFinding(update)())!.download(() => {});
+    expect(update.download).toHaveBeenCalledWith(expect.any(Function), { timeout: 600_000 });
+  });
+
   it('インストーラーを起動できなかったら、プラグインが隠したウィンドウを出し直してから失敗を伝える', async () => {
     showWindow.mockClear();
     const install = async () => Promise.reject(new Error('Access is denied'));

@@ -8,9 +8,12 @@ type DownloadEvent =
 interface UpdateFromPlugin {
   version: string;
   currentVersion: string;
-  download(onEvent: (event: DownloadEvent) => void): Promise<void>;
+  download(onEvent: (event: DownloadEvent) => void, options: { timeout: number }): Promise<void>;
   install(): Promise<void>;
 }
+
+const MINUTE_MS = 60_000;
+const GIVE_UP_WHOLE_DOWNLOAD_AFTER_MS = 10 * MINUTE_MS;
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?$/;
 const LONGEST_VERSION_SHOWN = 40;
@@ -42,7 +45,7 @@ export function createDesktopUpdateCheck(
     return {
       version,
       currentVersion,
-      download: (onProgress) => found.download(reportPercent(onProgress)),
+      download: (onProgress) => found.download(reportPercent(onProgress), { timeout: GIVE_UP_WHOLE_DOWNLOAD_AFTER_MS }),
       installAndRestart: async () => {
         try {
           await found.install();
