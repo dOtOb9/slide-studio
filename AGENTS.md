@@ -107,6 +107,7 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
       `installing` のあいだは Deck の変更を受けない。ファイルを書く Cmd を足したら `io/fileWrites.ts` の `writeFileUnlessAppIsQuitting` を通す（書きかけで終わらせないため）。
     - **ほかのプロセス**: アプリは同時にいくつも開ける。Tauri のインストーラーは同じ exe のプロセスを強制で終わらせる（`/P` と `/S` では確かめない）ので、
       その前に走る hook（`src-tauri/installer/hooks.nsh`）が、すべて閉じられるまで待つ。hook が先に走ることは、リリースのときに `scripts/release.mjs` が台本で確かめる。
+      **アプリを終わらせる・ファイルを置き換える変更では、自分のプロセスの中だけでなく、同時に開いているほかのウィンドウ・プロセスの未保存も確かめる。**
     - **確かめる・知らせる**は `platform.ask`・`platform.tell`（どちらも Promise）を await する。`window.confirm`・`window.alert` を io・platform で使わない。
       dialog プラグインを登録すると `window.confirm` が async に差し替わり、Promise（常に真）が返って `!window.confirm(...)` が素通りになるため。
       `saveFile` の `proceed` も Promise を返す。
