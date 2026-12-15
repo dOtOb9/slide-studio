@@ -1,6 +1,5 @@
 [package]
 name = "slide-studio"
-version = "0.1.0"
 description = "Slide Studio"
 edition = "2024"
 rust-version = "1.90"

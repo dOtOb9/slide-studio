@@ -31,8 +31,8 @@ npm run tauri build   # リリース版とインストーラーを作る（署�
 - アイコンの元の絵は `public/icon.svg`（Web 版のタブにもこれを使う）。変えたら `npx tauri icon public/icon.svg` で `src-tauri/icons/` を作り直す（一緒にできる `android/`・`ios/` などは使わないので入れない）。
 - `npm run tauri dev` は 5173 番のポートを使う（ウィンドウがこの番号を待つため、使われていれば止まる。先に動いている `npm run dev` などを止める）。
   Web 版の `npm run dev` は今までどおり、5173 が使われていれば次の番号で起動する。
-- 初回は Rust の依存を取ってくるので数分かかる（2回目からは変更した分だけ）。`npm run tauri build` の初回は、インストーラーを作る道具（NSIS・WiX）も取ってくる。
-- できるもの（`src-tauri/target/release/`）: `slide-studio.exe`（そのまま動く）、`bundle/nsis/slide-studio_<版>_x64-setup.exe`（インストーラー）、`bundle/msi/slide-studio_<版>_x64_en-US.msi`。
+- 初回は Rust の依存を取ってくるので数分かかる（2回目からは変更した分だけ）。`npm run tauri build` の初回は、インストーラーを作る道具（NSIS）も取ってくる。
+- できるもの（`src-tauri/target/release/`）: `slide-studio.exe`（そのまま動く）、`bundle/nsis/slide-studio_<版>_x64-setup.exe`（インストーラー。管理者権限なしで、使っている人だけに入る）。
 - デスクトップ版だけの動き（`src/platform/`）:
   - ウィンドウのタイトルに未保存の印（●）とファイル名を出す。保存していない変更があるとき、ウィンドウを閉じる前に確かめる（キャンセルで閉じない）。
   - 開く・保存・書き出しは Windows の「開く」「名前を付けて保存」の画面で選ぶ。開いたファイルの隣の `images/` は、そのまま読み書きする
