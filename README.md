@@ -41,6 +41,19 @@ npm run tauri build   # リリース版とインストーラーを作る（署�
   - アプリが読み書きできるのは、その画面で選んだファイルと、その隣の `images/` だけ（ほかの場所は断る）。
 - Web 版（ブラウザ）の開く・保存・images/ の読み書きは今までどおり（File System Access API。無ければファイル選択とダウンロード）。
 
+#### リリースの手順
+
+`v` で始まるタグを push すると、GitHub Actions（`.github/workflows/release.yml`）がインストーラーを作って署名し、Release の**下書き**に付ける。
+利用者に届くのは、下書きを公開してから。
+
+1. 版を上げて（`npm version 0.2.0 --no-git-tag-version`）、PR で main に入れる。版を書く場所は `package.json` だけ。
+2. main の先頭に同じ版のタグを付けて push する（`git tag v0.2.0` → `git push origin v0.2.0`）。
+   タグと版が違う・main に入っていない・署名の秘密が空のときは、ビルドの前に止まる。
+3. できた下書きに、`slide-studio_0.2.0_x64-setup.exe`・`.sig`・`latest.json` の3つがあることを見て、説明を書いて公開する。
+   「プレリリース」には**しない**（`releases/latest` がその版を指さず、更新が届かない）。
+
+更新の署名に使う秘密の鍵をなくすと、入れてもらったアプリに更新を届けられなくなる。
+
 ## ファイル形式（deck.html）
 
 | 書き方 | 意味 |
