@@ -1,6 +1,7 @@
 import { Table } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PluginViewProps } from '../../plugin-api/react';
+import { useLeftShiftToStayInsideWindow } from './insideWindow';
 import { MAX_COLS, MAX_ROWS, type TableMsg } from './update';
 import './style.css';
 
@@ -46,9 +47,11 @@ export function TableToolbar({ model, dispatch }: PluginViewProps) {
   const [open, setOpen] = useState(false);
   const [pointed, setPointed] = useState<Size>(SMALLEST);
   const rootRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const hasSlide = model.deck.slides.length > 0;
 
   useCloseOnPointerDownOutsideOrEscape(rootRef, open, setOpen);
+  const shiftLeft = useLeftShiftToStayInsideWindow(panelRef, open);
 
   const insert = (size: Size) => {
     const msg: TableMsg = { type: 'table/Inserted', ...size };
@@ -73,7 +76,9 @@ export function TableToolbar({ model, dispatch }: PluginViewProps) {
       </button>
       {open && (
         <div
+          ref={panelRef}
           className="table-picker-panel"
+          style={{ left: -shiftLeft }}
           onPointerLeave={() => setPointed(SMALLEST)}
         >
           <div className="table-picker-grid" style={{ gridTemplateColumns: `repeat(${MAX_COLS}, auto)` }}>

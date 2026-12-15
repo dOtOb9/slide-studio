@@ -1,6 +1,7 @@
 import { ALargeSmall, Ban, Baseline, Bold, Italic, PaintBucket, TextAlignCenter, TextAlignEnd, TextAlignStart, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PluginViewProps } from '../../plugin-api/react';
+import { useLeftShiftToStayInsideWindow } from './insideWindow';
 import { currentFormat, formatTarget, type ColorTarget, type CurrentFormat, type FormatMsg, type TextAlign } from './update';
 import './style.css';
 
@@ -91,9 +92,11 @@ function ColorPicker({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
+  const paletteRef = useRef<HTMLSpanElement>(null);
   if (disabled && open) closeSoItDoesNotReopenWhenEnabledAgain(setOpen);
   const shown = open && !disabled;
   useCloseOnPointerDownOutsideOrEscape(rootRef, shown, setOpen);
+  const shiftLeft = useLeftShiftToStayInsideWindow(paletteRef, shown);
 
   const choose = (color: string | null) => {
     send({ type: 'format/ColorSet', target, color });
@@ -115,7 +118,7 @@ function ColorPicker({
         <span className="format-color-bar" style={{ background: current ?? 'transparent' }} />
       </button>
       {shown && (
-        <span className="format-palette" role="group" aria-label={label}>
+        <span ref={paletteRef} className="format-palette" style={{ left: -shiftLeft }} role="group" aria-label={label}>
           {PRESET_COLORS.map(({ color, name }) => (
             <button
               key={color}

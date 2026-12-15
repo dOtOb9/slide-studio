@@ -61,6 +61,32 @@ function borderDeclarations(): string[] {
   return found;
 }
 
+type Layer = 'panel-that-stays-open' | 'panel-that-closes-on-outside-press' | 'highlight-that-lets-pointer-through';
+
+const LAYER_OF_EVERY_Z_INDEX: Record<string, Layer> = {
+  './index.css .plugin-panel': 'panel-that-stays-open',
+  './plugins/search/style.css .search-panel': 'panel-that-stays-open',
+  './plugins/table/style.css .table-picker-panel': 'panel-that-closes-on-outside-press',
+  './plugins/format/style.css .format-palette': 'panel-that-closes-on-outside-press',
+  './plugins/images/style.css .images-drop-highlight': 'highlight-that-lets-pointer-through',
+};
+
+function zIndexes(): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const r of rules) {
+    const m = /\bz-index\s*:\s*(-?\d+)/.exec(r.body);
+    if (m) found.set(`${r.file} ${r.selectors.join(', ')}`, Number(m[1]));
+  }
+  return found;
+}
+
+function zIndexesOf(layer: Layer): number[] {
+  const all = zIndexes();
+  return Object.entries(LAYER_OF_EVERY_Z_INDEX)
+    .filter(([, l]) => l === layer)
+    .map(([rule]) => all.get(rule)!);
+}
+
 const SKIP_ARROWS_INSIDE_ATTRIBUTES_SO_TAG_DOES_NOT_END_EARLY = String.raw`(?:=>|[^>])*?`;
 const BUTTON_TAG_WITH_ICON_BUTTON_CLASS = new RegExp(
   String.raw`<button\b` +
@@ -118,6 +144,28 @@ describe('UI の方針', () => {
       .filter(([, src]) => BUTTON_TAG_WITH_ICON_BUTTON_CLASS.test(src))
       .map(([file]) => file);
     expect(bad).toEqual([]);
+  });
+
+  describe('浮かぶパネルの上下（main の合流の確認 #1。検索を開いたままだと表のピッカーのマスが押せなかった）', () => {
+    it('z-index を使うルールは、どれも LAYER_OF_EVERY_Z_INDEX に種類を書く（パネルを足したら、開いたままか・外を押すと閉じるかを表に足す）', () => {
+      expect([...zIndexes().keys()].filter((rule) => !(rule in LAYER_OF_EVERY_Z_INDEX))).toEqual([]);
+    });
+
+    it('LAYER_OF_EVERY_Z_INDEX には、いま実際に z-index を使っているルールだけを書く', () => {
+      const used = zIndexes();
+      expect(Object.keys(LAYER_OF_EVERY_Z_INDEX).filter((rule) => !used.has(rule))).toEqual([]);
+    });
+
+    it('外を押すと閉じるパネル（表のピッカー・色のパレット）は、開いたままのパネル（検索・プラグインの一覧）より必ず上に描く（下に隠れたところを押すと、外を押した扱いで閉じてしまう）', () => {
+      const lowestClosingOnOutsidePress = Math.min(...zIndexesOf('panel-that-closes-on-outside-press'));
+      const highestStayingOpen = Math.max(...zIndexesOf('panel-that-stays-open'));
+      expect(lowestClosingOnOutsidePress).toBeGreaterThan(highestStayingOpen);
+    });
+
+    it('検索のパネルはプラグインの一覧より上にしない（同じ値なら DOM で後にある一覧が上に描かれる。PR #29 pr-audit-1 #2）', () => {
+      const all = zIndexes();
+      expect(all.get('./plugins/search/style.css .search-panel')).toBeLessThanOrEqual(all.get('./index.css .plugin-panel')!);
+    });
   });
 
   it('IconButton の検査は、属性の中の「=>」でタグが終わったと見なさない（<span class="icon-button"> はボタンでないので対象外）', () => {
