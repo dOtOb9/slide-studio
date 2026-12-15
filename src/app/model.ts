@@ -41,6 +41,13 @@ export type PluginStateKeptAcrossFilesNotSavedNotUndone = Record<string, unknown
 export type ImageBlobsByPathOutsideHistoryAndDirtyCheck = Record<string, Blob>;
 export type OpenedViaFileSystemAccessSoImageDirIsReachable = boolean;
 
+export type NullWhenServerDoesNotTellSize = number | null;
+
+export type AppUpdate =
+  | { phase: 'none' }
+  | { phase: 'available' | 'asking' | 'ready' | 'installing'; version: string }
+  | { phase: 'downloading'; version: string; percent: NullWhenServerDoesNotTellSize };
+
 export interface Model {
   deck: Deck;
   fileName: string;
@@ -55,6 +62,7 @@ export interface Model {
   plugins: PluginStateKeptAcrossFilesNotSavedNotUndone;
   images: ImageBlobsByPathOutsideHistoryAndDirtyCheck;
   canReadFolder: OpenedViaFileSystemAccessSoImageDirIsReachable;
+  appUpdate: AppUpdate;
 }
 
 export function defaultNewLayout(model: Model): string {
@@ -91,5 +99,6 @@ export function initModel(deck: Deck, fileName: string): Model {
     plugins: {},
     images: {},
     canReadFolder: false,
+    appUpdate: { phase: 'none' },
   };
 }

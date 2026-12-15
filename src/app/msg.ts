@@ -1,6 +1,6 @@
 import type { Handle } from '../model/geometry';
 import type { Deck } from '../model/types';
-import type { Box, Point } from './model';
+import type { Box, NullWhenServerDoesNotTellSize, Point } from './model';
 
 export type CtrlOrMacCmd = boolean;
 
@@ -13,7 +13,18 @@ export interface KeyInput {
 export type FalseOnOpenKeepCurrentOnSaveIfOmitted = boolean | undefined;
 export type DeckAsOfWhenSavingStarted = Deck;
 
+export type AppUpdateMsg =
+  | { type: 'AppUpdateFound'; version: string }
+  | { type: 'AppUpdateAsked' }
+  | { type: 'AppUpdateDeclined' }
+  | { type: 'AppUpdateDownloadStarted' }
+  | { type: 'AppUpdateDownloadProgressed'; percent: NullWhenServerDoesNotTellSize }
+  | { type: 'AppUpdateDownloaded' }
+  | { type: 'AppUpdateInstallRequested'; fileIsBeingWritten: boolean }
+  | { type: 'AppUpdateFailed' };
+
 export type CoreMsg =
+  | AppUpdateMsg
   | { type: 'DeckLoaded'; deck: Deck; fileName: string; canReadFolder?: FalseOnOpenKeepCurrentOnSaveIfOmitted }
   | { type: 'DeckSaved'; deck: DeckAsOfWhenSavingStarted; fileName: string; canReadFolder?: FalseOnOpenKeepCurrentOnSaveIfOmitted }
   | { type: 'ImagesAdded'; images: Record<string, Blob> }
