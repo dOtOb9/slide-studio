@@ -108,6 +108,20 @@ describe('更新のボタン', () => {
     expect(update.installAndRestart).toHaveBeenCalledOnce();
   });
 
+  it('準備ができた段階で同時に2回押しても、インストールは1回だけ', async () => {
+    const update = availableUpdate();
+    const app = await startAppWith(update);
+    app.edit();
+    await app.updateApp();
+    expect(app.phase()).toBe('ready');
+    platform.files.saveFile.mockResolvedValue({ name: 'a.html', canReadFolder: false, embedded: false });
+    await app.saveDeck();
+    void app.updateApp();
+    void app.updateApp();
+    await vi.waitFor(() => expect(update.installAndRestart).toHaveBeenCalled());
+    expect(update.installAndRestart).toHaveBeenCalledOnce();
+  });
+
   it('ダウンロードに失敗したら理由を知らせ、押し直すと latest.json から確かめ直す', async () => {
     const broken = availableUpdate({ download: vi.fn(async () => Promise.reject(new Error('切れた'))) });
     const app = await startAppWith(broken);

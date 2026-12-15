@@ -58,6 +58,8 @@ async function askAndDownload() {
 async function installIfNothingWouldBeLost() {
   const update = await heldUpdateOrCheckAgainAfterFailure();
   commitFocusedField();
+  const alreadyStartedByAnotherPress = getModel().appUpdate.phase !== 'ready';
+  if (alreadyStartedByAnotherPress) return;
   dispatch({ type: 'AppUpdateInstallRequested', fileIsBeingWritten: fileIsBeingWritten() });
   if (getModel().appUpdate.phase !== 'installing') {
     await platform.tell(SAVE_THEN_PRESS_AGAIN);
