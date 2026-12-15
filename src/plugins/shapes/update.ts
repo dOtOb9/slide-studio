@@ -78,10 +78,14 @@ const CALLOUT_POINTS: CssPoint[] = [
   ['25%', CALLOUT_BODY_BOTTOM],
   ['0%', CALLOUT_BODY_BOTTOM],
 ];
-const CALLOUT_TEXT_ABOVE_TAIL = `grid-template-columns:84%; align-content:center; padding-bottom:${CALLOUT_TAIL_HEIGHT_PX}px`;
+const CALLOUT_TEXT_IN_THE_RECTANGULAR_BODY_ABOVE_TAIL = `${TEXT_IN_THE_MIDDLE_KEEPING_BOLD_AND_PASTED_SPANS_ON_ONE_LINE}; padding:${TEXT_CLEAR_OF_EDGES_AND_ROUNDED_CORNERS_PX}px ${TEXT_CLEAR_OF_EDGES_AND_ROUNDED_CORNERS_PX}px ${CALLOUT_TAIL_HEIGHT_PX}px`;
 
 function polygonWithTextInside(points: CssPoint[], textPlacement: string): string {
   return `${clipPathPolygon(points)}; ${TEXT_IN_ONE_CENTERED_COLUMN_BECAUSE_CLIP_PATH_ALSO_CUTS_TEXT}; ${textPlacement}`;
+}
+
+function polygonWithTextFlowingAsOneBlock(points: CssPoint[], textPlacement: string): string {
+  return `${clipPathPolygon(points)}; ${textPlacement}`;
 }
 
 const TEMPLATES: Record<ShapeKind, Template> = {
@@ -99,7 +103,7 @@ const TEMPLATES: Record<ShapeKind, Template> = {
   roundrect: filledDiv('roundrect', `border-radius:${ROUNDRECT_RADIUS_PX}px; ${ROUNDRECT_TEXT}`, TEXT_BOX_FONT_SIZE_PX, 400, 300),
   triangle: filledDiv('triangle', polygonWithTextInside(TRIANGLE_POINTS, TRIANGLE_TEXT), NARROW_TEXT_COLUMN_FONT_SIZE_PX, 360, 300),
   star: filledDiv('star', polygonWithTextInside(FIVE_POINTED_STAR_POINTS, STAR_TEXT), NARROW_TEXT_COLUMN_FONT_SIZE_PX, 320, 320),
-  callout: filledDiv('callout', polygonWithTextInside(CALLOUT_POINTS, CALLOUT_TEXT_ABOVE_TAIL), TEXT_BOX_FONT_SIZE_PX, 480, 320),
+  callout: filledDiv('callout', polygonWithTextFlowingAsOneBlock(CALLOUT_POINTS, CALLOUT_TEXT_IN_THE_RECTANGULAR_BODY_ABOVE_TAIL), TEXT_BOX_FONT_SIZE_PX, 480, 320),
   line: {
     tag: 'svg',
     attrs: { 'data-shape': 'line', viewBox: '0 0 100 20', preserveAspectRatio: 'none' },
