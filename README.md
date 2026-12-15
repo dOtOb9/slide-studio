@@ -28,6 +28,7 @@ npm run tauri dev     # 開発用のウィンドウで開く（Vite の dev サ�
 npm run tauri build   # リリース版とインストーラーを作る（署名はしない）
 ```
 
+- アイコンの元の絵は `public/icon.svg`（Web 版のタブにもこれを使う）。変えたら `npx tauri icon public/icon.svg` で `src-tauri/icons/` を作り直す（一緒にできる `android/`・`ios/` などは使わないので入れない）。
 - `npm run tauri dev` は 5173 番のポートを使う（ウィンドウがこの番号を待つため、使われていれば止まる。先に動いている `npm run dev` などを止める）。
   Web 版の `npm run dev` は今までどおり、5173 が使われていれば次の番号で起動する。
 - 初回は Rust の依存を取ってくるので数分かかる（2回目からは変更した分だけ）。`npm run tauri build` の初回は、インストーラーを作る道具（NSIS・WiX）も取ってくる。
