@@ -16,7 +16,7 @@ import { baseCss, renderSlideHtml } from '../model/render';
 import type { ResolveSrc } from '../model/serialize';
 import type { Deck } from '../model/types';
 
-export const API_VERSION = '1.6';
+export const API_VERSION = '1.7';
 
 export type { KeyInput, Model, Msg, PluginMsg, ResolveSrc };
 export type { Deck, Layout, Placeholder, Rect, Slide, SlideElement } from '../model/types';

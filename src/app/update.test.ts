@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseDeck } from '../model/parse';
-import { resolveRect } from '../model/render';
+import { renderSlideHtml, resolveRect } from '../model/render';
 import sample from '../samples/sample-deck.html?raw';
 import { initModel, isDirty, type Box, type Model } from './model';
 import type { Msg } from './msg';
@@ -122,6 +122,21 @@ describe('ハンドルでリサイズ', () => {
     expect(el(keep, 3).rect).toMatchObject({ w: 480, h: 360 });
     const free = update(keep, { type: 'DragMoved', pointer: p(160, 0), shift: true });
     expect(el(free, 3).rect).toMatchObject({ w: 480, h: 240 });
+  });
+
+  it('ドラッグの途中でも、描いた要素の大きさの変数（--el-w / --el-h）が新しい大きさに追いつく', () => {
+    const m0 = showTitleBodySlideWithMeasuredBoxes();
+    const circle = el(m0, 2).id;
+    const dragging = runMsgsInOrder(
+      m0,
+      { type: 'DragStarted', id: circle, handle: { hx: 1, hy: 1 }, pointer: p(0, 0) },
+      { type: 'DragMoved', pointer: p(80, 40), shift: false },
+    );
+    expect(dragging.gesture).not.toBeNull();
+    const host = document.createElement('div');
+    host.innerHTML = renderSlideHtml(dragging.deck, dragging.deck.slides[2]);
+    const drawn = host.querySelector<HTMLElement>(`[data-id="${circle}"]`)!.style;
+    expect([drawn.getPropertyValue('--el-w').trim(), drawn.getPropertyValue('--el-h').trim()]).toEqual(['600px', '560px']);
   });
 });
 
