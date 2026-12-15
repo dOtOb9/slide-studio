@@ -67,7 +67,7 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
 | プラグイン | `plugins/<名前>/` | 個々の機能の Msg・update・ツールバー部品。`plugins/builtin.ts` に並べ、起動時に `plugins/host.ts` へ登録する（下記） |
 | 公開 API | `plugin-api/` | プラグインが使ってよいものだけ（Model の型、`edit` など、Deck の編集関数）。`API_VERSION` 付き |
 | 共通の道具 | `app/helpers.ts` | `edit`（履歴に積む）、`withNewIds`、`currentSlide`、`isBusy` など。update と、`plugin-api` 経由で各プラグインが使う |
-| 動く場所の違い | `platform/` | ブラウザ版とデスクトップ版（Tauri）で違うところだけ（ウィンドウのタイトル、閉じる前の確認）。`index.ts` が起動時に1回選び、ほかは `platform` を呼ぶだけ |
+| 動く場所の違い | `platform/` | ブラウザ版とデスクトップ版（Tauri）で違うところだけ（ウィンドウのタイトル、閉じる前の確認、アプリの更新）。`index.ts` が起動時に1回選び、ほかは `platform` を呼ぶだけ |
 | デスクトップ版の殻 | `src-tauri/` | Tauri v2 の Rust 側（起動するだけ）・ウィンドウの設定・権限（`capabilities/`） |
 
 1. **`src/model/` と `src/app/` は React に依存しない純粋な TypeScript。** ロジックはここに置き、単体テストを書く。`update` は Msg を順に流すだけでテストできる。
@@ -102,6 +102,9 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
       `platform.files` として渡す。`io/file.ts` はその関数を同じ名前で出すだけで、`io/commands.ts` はどちらかを知らない。
       デスクトップ版は本物の API を `platform/desktopFileApis.ts` に閉じ込め、`createDesktopFileAccess(apis)` に偽物を渡してテストする（`desktopFiles.test.ts`。偽物の fs はスコープを守る）。
       デスクトップ版は開いたファイルの隣の `images/` を最初から読むので、`canReadFolder: false`・`folderAlreadyGranted: true` を返す（`canReadFolder` は「フォルダへのアクセスのボタンを出すか」に使われている）。
+    - **アプリの更新**: Windows の updater は `install` の中でアプリを `exit` させ、閉じる前の確認を通らない。失うものが無いことは
+      `AppUpdateInstallRequested` を受けた update（`app/appUpdate.ts`）だけが決め、`installing` になったときだけ `installAndRestart` を呼ぶ。
+      `installing` のあいだは Deck の変更を受けない。ファイルを書く Cmd を足したら `io/fileWrites.ts` の `writeFileUnlessAppIsQuitting` を通す（書きかけで終わらせないため）。
     - **確かめる・知らせる**は `platform.ask`・`platform.tell`（どちらも Promise）を await する。`window.confirm`・`window.alert` を io・platform で使わない。
       dialog プラグインを登録すると `window.confirm` が async に差し替わり、Promise（常に真）が返って `!window.confirm(...)` が素通りになるため。
       `saveFile` の `proceed` も Promise を返す。
@@ -163,6 +166,8 @@ Step 6 では「外部プラグインの title が文字列でない」「update
 | `arrange/Restacked` の `to` | 配置の部品（外部プラグインの部品からも送れる） | `plugins/arrange/update.ts` の `restackedIndex`（`front` `forward` `backward` `back` のほかの値 → `null` を返し、何もしない。`toString` などの文字列・数・オブジェクトも同じ）。テストは `arrange.test.ts` |
 | `search/*` の `query`・`replacement` | 検索と置換の部品（外部プラグインの部品からも送れる） | `plugins/search/update.ts` の `isSearchText`（空でない文字列。外れたら3つの Msg のどれも何もしない）と `isReplacementText`（文字列。空も可。外れたら `search/Replaced`・`search/AllReplaced` は何もしない）。知らない type も何もしない。テストは `search.test.ts`（「外から来る値（部品が送る Msg の文字）」） |
 | `format/*` の色・大きさ・揃え | 書式の部品（外部プラグインの部品からも送れる） | `plugins/format/update.ts` の `isHexColorOrClear`（`#rrggbb` か `null`）・`isFontSizeOrClear`（1 〜 1000 の整数か `null`）・`TEXT_ALIGNS`（`left` `center` `right` だけ）。`format/Toggled` の `style` と `format/ColorSet` の `target` も知っている値だけを受ける。どれも外れたら何もしない（`restyled` が `null` を返す）。テストは `format.test.ts` |
+| 更新の latest.json | 新しい版の番号 | `platform/desktopUpdates.ts` の `isVersion`（版の形で 40 文字まで。外れたら更新が無いのと同じに扱い、理由をコンソールへ）。説明（notes）は読まない。インストーラーが本物か・その版として署名されたかは、プラグインが公開鍵と `requireSignedVersion` で確かめる。テストは `desktopUpdates.test.ts` |
+| プラグインが変える `appUpdate` と `AppUpdate…` の Msg | 外部プラグインの update の戻り値・部品の dispatch | `plugins/host.ts` の `withAppUpdateThatPluginsCannotChange`（元に戻す）と `checkMsgFromPlugin`（断る）。テストは `app/appUpdate.test.ts` |
 
 **残している穴**: 部品が土台の Msg（`Undo` など）を dispatch したとき、type の形は確かめるが、中身（`DeckLoaded` の deck など）は確かめない。
 外部プラグインは「信頼できるものだけを入れる」前提なのでここまでにしている。
