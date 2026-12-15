@@ -8,6 +8,7 @@
     "core:event:allow-unlisten",
     "core:window:allow-set-title",
     "core:window:allow-destroy",
+    "core:window:allow-show",
     "dialog:allow-open",
     "dialog:allow-save",
     "dialog:allow-message",
@@ -18,6 +19,9 @@
     "fs:allow-write-file",
     "fs:allow-mkdir",
     "fs:allow-exists",
+    "updater:allow-check",
+    "updater:allow-download",
+    "updater:allow-install",
     "allow-allow-images-folder-next-to"
   ]
 }

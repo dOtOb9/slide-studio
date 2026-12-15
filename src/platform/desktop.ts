@@ -1,7 +1,7 @@
 import type { Window as TauriWindow } from '@tauri-apps/api/window';
 import type { FileAccess } from '../io/fileAccess';
 import { keepPageOpenWhileUnsaved } from './browser';
-import type { Platform, StopGuarding } from './types';
+import type { AvailableUpdate, Platform, StopGuarding } from './types';
 
 export type DesktopWindow = Pick<TauriWindow, 'setTitle' | 'onCloseRequested'>;
 
@@ -50,6 +50,7 @@ export function createDesktopPlatform(
   appWindow: DesktopWindow,
   files: FileAccess,
   dialogs: DesktopDialogs,
+  checkForUpdate: () => Promise<AvailableUpdate | null>,
   page: Window = window,
 ): Platform {
   return {
@@ -69,5 +70,6 @@ export function createDesktopPlatform(
         stopAskingOnClose();
       };
     },
+    checkForUpdate,
   };
 }

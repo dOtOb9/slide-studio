@@ -10,11 +10,14 @@ const capabilityFiles = import.meta.glob<string>('/src-tauri/capabilities/*.json
   eager: true,
 });
 
+const tauriConfigs = import.meta.glob<string>('/src-tauri/*.conf.json', { query: '?raw', import: 'default', eager: true });
+
 const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
   'core:event:allow-listen': 'plugin:event|listen',
   'core:event:allow-unlisten': 'plugin:event|unlisten',
   'core:window:allow-set-title': 'plugin:window|set_title',
   'core:window:allow-destroy': 'plugin:window|destroy',
+  'core:window:allow-show': 'plugin:window|show',
   'dialog:allow-open': 'plugin:dialog|open',
   'dialog:allow-save': 'plugin:dialog|save',
   'dialog:allow-message': 'plugin:dialog|message',
@@ -25,12 +28,21 @@ const COMMAND_ALLOWED_BY_EACH_PERMISSION: Record<string, string> = {
   'fs:allow-write-file': 'plugin:fs|write_file',
   'fs:allow-mkdir': 'plugin:fs|mkdir',
   'fs:allow-exists': 'plugin:fs|exists',
+  'updater:allow-check': 'plugin:updater|check',
+  'updater:allow-download': 'plugin:updater|download',
+  'updater:allow-install': 'plugin:updater|install',
   'allow-allow-images-folder-next-to': 'allow_images_folder_next_to',
 };
 
 const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3];
 
+const UPDATE_RID = 7;
+const DOWNLOADED_BYTES_RID = 8;
+
 function answerLikeTheRustSideForAFolderWithDeckAndOneImage(cmd: string): unknown {
+  if (cmd === 'plugin:updater|check') return { rid: UPDATE_RID, currentVersion: '1.1.0', version: '1.2.0', rawJson: {} };
+  if (cmd === 'plugin:updater|download') return DOWNLOADED_BYTES_RID;
+  if (cmd === 'plugin:updater|install') throw new Error('Access is denied');
   if (cmd === 'plugin:dialog|open') return 'C:\\tmp\\slide-studio-tauri-test\\a\\deck.html';
   if (cmd === 'plugin:dialog|save') return 'C:\\tmp\\slide-studio-tauri-test\\a\\deck-slideshow.html';
   if (cmd === 'plugin:fs|read_text_file') return [...new TextEncoder().encode('<html></html>')];
@@ -146,7 +158,7 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
     expect([...capabilities[0].permissions].sort()).toEqual(Object.keys(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
   });
 
-  it('タイトル・閉じる前の確認・閉じる・開く・images/ を読む・画像つきで保存・書き出し、・確かめる・知らせる、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
+  it('タイトル・閉じる前の確認・閉じる・開く・images/ を読む・画像つきで保存・書き出し・確かめる・知らせる・更新（インストーラーを起動できないときを含む）、で platform が送るコマンドは、権限が許すコマンドとちょうど同じ', async () => {
     const sentCommands = new Set<string>();
     startTauriMock(sentCommands, answerLikeTheRustSideForAFolderWithDeckAndOneImage);
     const platform = await loadPlatformFresh();
@@ -167,7 +179,21 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await platform.files.saveFile('deck.html', false, { 'images/bbbb.png': pngBlob }, async () => '<html></html>', async () => true);
     await platform.files.saveExportedFile('deck-slideshow.html', { description: '発表用 HTML', mimeType: 'text/html', extension: 'html' }, async () => new Blob(['x']));
+    const update = await platform.checkForUpdate();
+    await update!.download(() => {});
+    await expect(update!.installAndRestart()).rejects.toThrow('Access is denied');
     expect([...sentCommands].sort()).toEqual(Object.values(COMMAND_ALLOWED_BY_EACH_PERMISSION).sort());
+  });
+
+  it('更新の確かめ・ダウンロード・インストールでは、行き先や通信の仕方（target・proxy・headers）を指定しない', async () => {
+    const calls = startTauriMock(new Set<string>(), answerLikeTheRustSideForAFolderWithDeckAndOneImage);
+    const update = await (await loadPlatformFresh()).checkForUpdate();
+    await update!.download(() => {});
+    await update!.installAndRestart().catch(() => {});
+    const argsOf = (cmd: string) => calls.find((c) => c.cmd === cmd)?.args;
+    expect(argsOf('plugin:updater|check')).toEqual({ timeout: 15_000, headers: undefined });
+    expect(argsOf('plugin:updater|download')).toEqual({ rid: UPDATE_RID, headers: undefined, onEvent: expect.anything() });
+    expect(argsOf('plugin:updater|install')).toEqual({ updateRid: UPDATE_RID, bytesRid: DOWNLOADED_BYTES_RID });
   });
 
   it('images/ をスコープに入れるコマンドには、開いたファイルのパスを渡す', async () => {
@@ -177,5 +203,31 @@ describe('デスクトップ版に渡す権限は、platform が送るコマン�
       cmd: 'allow_images_folder_next_to',
       args: { deckPath: 'C:\\tmp\\slide-studio-tauri-test\\a\\deck.html' },
     });
+  });
+});
+
+describe('更新の設定（src-tauri/tauri.conf.json）', () => {
+  it('更新先は GitHub の最新の Release だけで、署名した版と違うものを断り、古い版への差し戻しや証明書の確かめを省く設定は使わない', () => {
+    const { updater } = (JSON.parse(tauriConfigs['/src-tauri/tauri.conf.json']) as { plugins: { updater: object } }).plugins;
+    expect(updater).toEqual({
+      endpoints: ['https://github.com/dOtOb9/slide-studio/releases/latest/download/latest.json'],
+      pubkey: expect.any(String),
+      requireSignedVersion: true,
+    });
+  });
+
+  it('リリース用の上書きは、署名付きの更新ファイルを作ることだけ（公開鍵や更新先を上書きしない）', () => {
+    expect(JSON.parse(tauriConfigs['/src-tauri/tauri.release.conf.json'])).toEqual({
+      $schema: expect.any(String),
+      bundle: { createUpdaterArtifacts: true },
+    });
+  });
+});
+
+describe('ブラウザ版の更新', () => {
+  it('新しい版は無いことにし、通信もしない', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    expect(await (await loadPlatformFresh()).checkForUpdate()).toBeNull();
+    expect(fetched).not.toHaveBeenCalled();
   });
 });

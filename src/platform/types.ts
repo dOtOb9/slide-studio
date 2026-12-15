@@ -2,6 +2,13 @@ import type { FileAccess } from '../io/fileAccess';
 
 export type StopGuarding = () => void;
 
+export interface AvailableUpdate {
+  version: string;
+  currentVersion: string;
+  download(onProgress: (percent: number | null) => void): Promise<void>;
+  installAndRestart(): Promise<void>;
+}
+
 export interface Platform {
   kind: 'browser' | 'desktop';
   files: FileAccess;
@@ -9,4 +16,5 @@ export interface Platform {
   tell(message: string): Promise<void>;
   showWindowTitle(title: string): void;
   guardCloseWhileUnsaved(hasUnsavedChanges: () => boolean): StopGuarding;
+  checkForUpdate(): Promise<AvailableUpdate | null>;
 }
