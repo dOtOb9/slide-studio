@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { getModel, useDispatch } from '../app/store';
 import { openDeck, saveDeck } from '../io/commands';
+import { commitFocusedField } from '../io/focusedField';
 
 const FILE_SHORTCUT_WORKS_EVEN_WHILE_EDITING_TEXT = /^[so]$/i;
 const BROWSER_SHORTCUTS_SUPPRESSED_EVEN_IF_MODEL_UNCHANGED = /^[zymd]$/i;
-
-function commitFocusedFieldBeforeFileAccess() {
-  (document.activeElement as HTMLElement | null)?.blur();
-}
 
 export const TEXT_INPUT_TYPE_WHERE_SHORTCUTS_ARE_OFF = 'text';
 
@@ -36,7 +33,7 @@ export function useKeyboard() {
 
       if (mod && FILE_SHORTCUT_WORKS_EVEN_WHILE_EDITING_TEXT.test(e.key)) {
         e.preventDefault();
-        commitFocusedFieldBeforeFileAccess();
+        commitFocusedField();
         if (e.key.toLowerCase() === 's') void saveDeck(e.shiftKey);
         else void openDeck();
         return;
