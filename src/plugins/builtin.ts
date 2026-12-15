@@ -8,6 +8,7 @@ import { arrange } from './arrange/plugin';
 import { table } from './table/plugin';
 import { format } from './format/plugin';
 import { search } from './search/plugin';
+import { clipboard } from './clipboard/plugin';
 
 export const builtinPlugins: Plugin[] = [
   shapes,
@@ -17,6 +18,7 @@ export const builtinPlugins: Plugin[] = [
   table,
   format,
   search,
+  clipboard,
 ];
 
 export function registerBuiltinPlugins() {
