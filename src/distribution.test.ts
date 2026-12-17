@@ -6,6 +6,7 @@ const config = JSON.parse(files['/src-tauri/tauri.conf.json']) as {
   productName: string;
   mainBinaryName?: string;
   identifier: string;
+  plugins: { updater: { endpoints: string[]; pubkey: string } };
   bundle: { publisher: string; targets: string[]; windows: { nsis: { installMode: string } } };
 };
 
@@ -17,6 +18,11 @@ describe('配った後に変えると、前に入れた版を見つけられず�
 
   it('identifier（アプリのデータの置き場所になる）', () => {
     expect(config.identifier).toBe('io.github.dotob9.slide-studio');
+  });
+
+  it('更新先の URL と公開鍵（配った版はこの2つでしか新しい版を受け取れない）', () => {
+    expect(config.plugins.updater.endpoints).toEqual(['https://github.com/dOtOb9/slide-studio/releases/latest/download/latest.json']);
+    expect(atob(config.plugins.updater.pubkey)).toContain('minisign public key: 52D5F85DFFA3DB52');
   });
 
   it('管理者権限の要らない NSIS だけ（入れ先と更新の経路が変わらないように）', () => {
