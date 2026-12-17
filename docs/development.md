@@ -77,9 +77,14 @@ npm run licenses
 - **作り直すとき**: `package.json`・`package-lock.json`・`src-tauri/Cargo.toml`・`Cargo.lock` を変えたとき（依存の追加・更新）。できたファイルも一緒にコミットする。
   忘れると `npm test` が落ちる（Rust を使わずに、依存の指紋で比べる）。リリースでは `release.yml` が作り直して比べ、違えば止まる。
 - 部品の中にライセンスの全文が無い、または許していないライセンス（`ALLOWED_LICENSES` の外）が入ると、作れずに部品の名前を出して止まる。
+  パッケージの管理の外の同梱物（`COMPONENTS_OUTSIDE_PACKAGE_MANAGERS`）はこの判定の例外で、人が確かめて載せる（NSIS の LZMA の部分の CPL-1.0 もここに入る）。
   全文が無いときは、確かめた全文を出どころの URL つきで `scripts/third-party-licenses/<npm か cargo>/<名前>@<版>.txt` に置く（名前の `/` は `+`）。
 - `@tauri-apps/cli` か `webview2-com-sys` の版が変わると、同梱物を確かめ直すまで `npm test` が落ちる（NSIS と WebView2 の版は、この2つで決まる）。
   確かめたら `scripts/third-party-licenses/bundled/` と `COMPONENTS_OUTSIDE_PACKAGE_MANAGERS` を直す。
+- 画面のコードが import してよい部品は、`package.json` の `dependencies` と `BUNDLED_FROM_DEV_DEPENDENCIES_BY_BUILD` のものだけ（`devDependencies` の部品は一覧に載らないので、テストが落ちる）。
+- 調べて載せなかったもの:
+  - WebView2 の NuGet パッケージ（Microsoft.Web.WebView2 1.0.3800.47）の `NOTICE.txt`（Antlr3.Runtime）。パッケージの中の道具 `tools/wv2winrt/wv2winrt.exe` のためのものと判断した。アプリに入るのは `WebView2LoaderStatic.lib` だけ（出どころ: https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47 のパッケージの中身）。
+  - MSVC の実行用の部品（C ランタイム）。tauri-build が静的にリンクする（tauri-build 2.7.6 の `static_vcruntime`）。利用者への表示が要るかは、はっきりしない（出どころ: https://learn.microsoft.com/visualstudio/releases/2022/redistribution 。条件は Visual Studio のライセンス条項にあるとだけ書かれている）。
 
 ## README の画像を作り直す
 
