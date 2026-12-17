@@ -13,6 +13,13 @@ const nodeToolsForCiWrittenAsMjsNotTypeScript = {
   },
 }
 
+const mediaScriptsWhosePageEvaluateRunsInBrowser = {
+  files: ['scripts/media/**/*.mjs'],
+  languageOptions: {
+    globals: { ...globals.node, ...globals.browser },
+  },
+}
+
 const browserScriptsEmbeddedAsRawTextIntoExportedFiles = {
   extends: [js.configs.recommended],
   files: ['src/**/*.js'],
@@ -63,6 +70,7 @@ export default tseslint.config(
     },
   },
   nodeToolsForCiWrittenAsMjsNotTypeScript,
+  mediaScriptsWhosePageEvaluateRunsInBrowser,
   browserScriptsEmbeddedAsRawTextIntoExportedFiles,
   tauriApiOnlyInsidePlatformLayerSoIsTauriIsDecidedInOnePlace,
 )

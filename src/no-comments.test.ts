@@ -6,7 +6,7 @@ const scriptFiles = import.meta.glob<string>(
   { query: '?raw', import: 'default', eager: true },
 );
 const cssFiles = import.meta.glob<string>('/src/**/*.css', { query: '?raw', import: 'default', eager: true });
-const htmlFiles = import.meta.glob<string>(['/src/**/*.html', '/index.html'], {
+const htmlFiles = import.meta.glob<string>(['/src/**/*.html', '/index.html', '/scripts/**/*.html', '/examples/**/*.html'], {
   query: '?raw',
   import: 'default',
   eager: true,
