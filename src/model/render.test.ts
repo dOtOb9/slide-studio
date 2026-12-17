@@ -48,7 +48,7 @@ describe('要素の大きさの CSS の変数（--el-w / --el-h）', () => {
     expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1000px; height:740px; font-size:40px; --el-w:1000px !important; --el-h:740px !important');
   });
 
-  it('プレースホルダーにスライドで px でない幅（width:auto）を書いても、変数はレイアウトから受け継いだ大きさのまま（実際の幅とずれる。README に書いた振る舞い）', () => {
+  it('プレースホルダーにスライドで px でない幅（width:auto）を書いても、変数はレイアウトから受け継いだ大きさのまま（実際の幅とずれる。docs/plugins.md に書いた振る舞い）', () => {
     const deck = deckWith([element('body', { ph: 'body', rect: {}, style: 'width:auto' })]);
     expect(renderedStyle(deck, 'body')).toBe('left:120px; top:260px; width:1680px; height:740px; font-size:40px; width:auto; --el-w:1680px !important; --el-h:740px !important');
   });

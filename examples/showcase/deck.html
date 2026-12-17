@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="slide-size" content="1920x1080">
+<style>
+section { font-family: "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif; color: #14263d; background: #fff; }
+[data-ph="title"] { font-size: 76px; font-weight: 700; line-height: 1.2; display: flex; align-items: center; }
+[data-ph="subtitle"] { font-size: 44px; line-height: 1.5; }
+[data-ph="body"] { font-size: 38px; line-height: 1.6; color: #4a5b70; }
+section[data-layout="cover"] { background: linear-gradient(135deg, #16304f, #1f5f77); color: #fff; }
+section[data-layout="cover"] [data-ph="title"] { font-size: 120px; align-items: flex-end; }
+section[data-layout="cover"] [data-ph="subtitle"] { color: #c9e6e6; }
+</style>
+</head>
+<body>
+<template data-layout="cover">
+  <div data-ph="title" style="left:140px; top:260px; width:980px; height:320px"></div>
+  <div data-ph="subtitle" style="left:140px; top:620px; width:980px; height:150px"></div>
+</template>
+<template data-layout="title-body">
+  <div data-ph="title" style="left:120px; top:80px; width:1680px; height:120px"></div>
+  <div data-ph="body" style="left:120px; top:210px; width:1680px; height:80px"></div>
+</template>
+
+<section data-layout="cover">
+  <div data-ph="title">Slide Studio</div>
+  <div data-ph="subtitle">HTML が、そのままスライドになる。</div>
+  <div data-el data-shape="roundrect" style="left:1260px; top:250px; width:500px; height:340px; background:#2a9d8f; border-radius:36px"></div>
+  <div data-el data-shape="roundrect" style="left:1150px; top:420px; width:520px; height:360px; background:#fff; border-radius:36px"></div>
+  <div data-el data-shape="roundrect" style="left:1210px; top:490px; width:210px; height:56px; background:#1e3a5f; border-radius:28px"></div>
+  <div data-el data-shape="ellipse" style="left:1440px; top:560px; width:170px; height:170px; background:#f4a259; border-radius:50%"></div>
+  <aside data-notes>この資料は examples/showcase/deck.html です。図形も文字も、すべて画面で直せます。</aside>
+</section>
+
+<section data-layout="title-body">
+  <div data-ph="title">AI が書いて、人が仕上げる</div>
+  <div data-ph="body">同じ 1 つの HTML を、行ったり来たりできます。</div>
+  <div data-el data-shape="roundrect" style="left:120px; top:400px; width:460px; height:400px; background:#1e3a5f; color:#fff; font-size:44px; font-weight:700; border-radius:36px; align-content:center; text-align:center; padding:24px">AI が<br>HTML を書く</div>
+  <svg data-el data-shape="arrow" viewBox="0 0 100 20" preserveAspectRatio="none" style="left:610px; top:570px; width:90px; height:60px"><path d="M0 10 H88 M80 2 L96 10 L80 18" fill="none" stroke="#8a9bb0" stroke-width="6" vector-effect="non-scaling-stroke"/></svg>
+  <div data-el data-shape="roundrect" style="left:730px; top:400px; width:460px; height:400px; background:#2a9d8f; color:#fff; font-size:44px; font-weight:700; border-radius:36px; align-content:center; text-align:center; padding:24px">画面で<br>動かして直す</div>
+  <svg data-el data-shape="arrow" viewBox="0 0 100 20" preserveAspectRatio="none" style="left:1220px; top:570px; width:90px; height:60px"><path d="M0 10 H88 M80 2 L96 10 L80 18" fill="none" stroke="#8a9bb0" stroke-width="6" vector-effect="non-scaling-stroke"/></svg>
+  <div data-el data-shape="roundrect" style="left:1340px; top:400px; width:460px; height:400px; background:#f4a259; color:#14263d; font-size:44px; font-weight:700; border-radius:36px; align-content:center; text-align:center; padding:24px">ブラウザで<br>発表する</div>
+  <aside data-notes>真ん中の四角をドラッグしてみてください。</aside>
+</section>
+
+<section data-layout="title-body">
+  <div data-ph="title">グラフも、ただの図形</div>
+  <div data-ph="body">棒をつかんで伸ばせば、そのまま高さが変わります（数字は見本です）。</div>
+  <div data-el data-shape="rect" style="left:260px; top:680px; width:220px; height:200px; background:#b9cfdd; color:#14263d; font-size:48px; font-weight:700; align-content:center; text-align:center">20</div>
+  <div data-el data-shape="rect" style="left:560px; top:580px; width:220px; height:300px; background:#7fb5bd; color:#14263d; font-size:48px; font-weight:700; align-content:center; text-align:center">30</div>
+  <div data-el data-shape="rect" style="left:860px; top:480px; width:220px; height:400px; background:#2a9d8f; color:#fff; font-size:48px; font-weight:700; align-content:center; text-align:center">40</div>
+  <div data-el data-shape="rect" style="left:1160px; top:360px; width:220px; height:520px; background:#f4a259; color:#14263d; font-size:48px; font-weight:700; align-content:center; text-align:center">52</div>
+  <div data-el style="left:260px; top:900px; width:220px; height:60px; font-size:36px; text-align:center">春</div>
+  <div data-el style="left:560px; top:900px; width:220px; height:60px; font-size:36px; text-align:center">夏</div>
+  <div data-el style="left:860px; top:900px; width:220px; height:60px; font-size:36px; text-align:center">秋</div>
+  <div data-el style="left:1160px; top:900px; width:220px; height:60px; font-size:36px; text-align:center">冬</div>
+  <div data-el style="left:1460px; top:390px; width:380px; height:200px; font-size:40px; font-weight:700; line-height:1.5">冬がいちばん<br>のびました</div>
+</section>
+
+<section data-layout="title-body">
+  <div data-ph="title">表も、ノートも</div>
+  <div data-ph="body">ダブルクリックで、中の文字をそのまま打ち直せます。</div>
+  <table data-el data-table style="left:120px; top:360px; width:1680px; height:480px; border-collapse:collapse; font-size:38px"><tbody><tr style="height: 25%"><th style="background:#1e3a5f; color:#fff; padding:8px 28px; text-align:left">したいこと</th><th style="background:#1e3a5f; color:#fff; padding:8px 28px; text-align:left">やり方</th></tr><tr style="height: 25%"><td style="padding:8px 28px; background:#eef5f6">動かす・大きさを変える</td><td style="padding:8px 28px; background:#eef5f6">ドラッグ</td></tr><tr style="height: 25%"><td style="padding:8px 28px">文字を打つ</td><td style="padding:8px 28px">ダブルクリック</td></tr><tr style="height: 25%"><td style="padding:8px 28px; background:#eef5f6">元に戻す</td><td style="padding:8px 28px; background:#eef5f6">Ctrl + Z</td></tr></tbody></table>
+  <aside data-notes>話すことは、ここに書いておけます。発表者の画面に出ます。</aside>
+</section>
+</body>
+</html>

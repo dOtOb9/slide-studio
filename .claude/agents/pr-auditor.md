@@ -21,7 +21,7 @@ tools: Read, Grep, Glob, Bash
 
 ## 最初にすること
 
-1. `AGENTS.md` と `README.md` を読み、方針・アーキテクチャの約束・作業ループを把握する。
+1. `AGENTS.md`・`README.md`・`docs/` を読み、方針・アーキテクチャの約束・作業ループを把握する。
 2. PR を読む（gh は読み取りだけ）。
    - `gh pr view <番号> --json number,title,baseRefName,headRefName,headRefOid,isDraft,state,mergeable,commits,files`（本文は上記「読まないもの」に従う）
    - `gh pr diff <番号>`（main に入る差分。出てくるファイルは、必要なら前後も含めて読む）
