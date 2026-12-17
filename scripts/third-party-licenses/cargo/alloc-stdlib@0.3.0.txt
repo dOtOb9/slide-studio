@@ -1,4 +1,4 @@
-出どころ: https://github.com/dropbox/rust-alloc-no-stdlib/blob/master/LICENSE
+出どころ: https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE（タグ 0.3.0 のコミット。crate alloc-stdlib 0.3.0 の .cargo_vcs_info.json と同じ。crate の中には LICENSE が無い）
 
 Copyright (c) 2016 Dropbox, Inc.
 All rights reserved.

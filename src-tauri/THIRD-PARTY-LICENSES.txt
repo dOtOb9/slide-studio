@@ -5,7 +5,7 @@ Slide Studio の Windows 版（インストーラーとアプリ）には、次�
 MPL-2.0 などのソースは、それぞれの「入手先」から入手できる。
 
 このファイルは scripts/third-party-licenses.mjs が作る（手で直さない）。
-依存の指紋（sha256）: a09cf9f189c0fe5727b419da411062b1d9b3d4d02624b824df46a536f36930fe
+依存の指紋（sha256）: d901d570e982d014b003dfbe4d5311bf75bd7fd441cc19ef0f8101a5ca31207e
 
 == npm のパッケージ（画面の JavaScript に入るもの）（10 件）==
 
@@ -5195,7 +5195,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 ---- [T17] alloc-stdlib 0.3.0 ----
 
-出どころ: https://github.com/dropbox/rust-alloc-no-stdlib/blob/master/LICENSE
+出どころ: https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE（タグ 0.3.0 のコミット。crate alloc-stdlib 0.3.0 の .cargo_vcs_info.json と同じ。crate の中には LICENSE が無い）
 
 Copyright (c) 2016 Dropbox, Inc.
 All rights reserved.
