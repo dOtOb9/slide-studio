@@ -49,10 +49,10 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: 署名と、開いているアプリを黙って終わらせないことを確かめ、latest.json を作る
+      - name: 署名と、開いているアプリを黙って終わらせないことを確かめ、latest.json と、空白の無い名前の添付ファイルを作る
         run: node scripts/release.mjs latest-json
       - name: Release の下書きを作る
-        working-directory: src-tauri/target/release/bundle/nsis
+        working-directory: src-tauri/target/release/release-assets
         run: |
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
             echo "::error::$RELEASE_TAG の Release がもうある。下書きなら消してからやり直す"

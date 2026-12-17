@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { installerFileName, installerHookProblem, latestJson, problemsBeforeBuild, signatureProblem } from './release.mjs';
+import { bundledInstallerName, installerHookProblem, latestJson, problemsBeforeBuild, releaseAssetName, signatureProblem } from './release.mjs';
 
 function minisignKeyPair(keyId = Buffer.from('12345678')) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -69,6 +69,11 @@ describe('署名の確かめ（アプリの公開鍵で確かめられないも�
     expect(check({})).toBeNull();
   });
 
+  it('署名に書かれた元のファイル名が、Release に付ける名前と違っても通る（プラグインも版だけを見る）', () => {
+    const comment = COMMENT.replace('slide-studio_', 'Slide Studio_');
+    expect(check({ signature: key.signFile(INSTALLER, comment) })).toBeNull();
+  });
+
   it('別の鍵で署名したものは断る', () => {
     expect(check({ signature: minisignKeyPair().signFile(INSTALLER, COMMENT) })).not.toBeNull();
     expect(check({ signature: minisignKeyPair(Buffer.from('87654321')).signFile(INSTALLER, COMMENT) })).toContain('対ではない');
@@ -108,8 +113,13 @@ describe('インストーラーの台本の確かめ（Tauri の版を上げて�
   });
 });
 
+it('Release に付ける名前は、Tauri が作る名前と違い、GitHub が置き換えない文字だけにする（置き換わると latest.json の URL と食い違い、更新が届かない）', () => {
+  expect(bundledInstallerName('Slide Studio', '1.2.3')).toBe('Slide Studio_1.2.3_x64-setup.exe');
+  expect(releaseAssetName('1.2.3')).toBe('slide-studio_1.2.3_x64-setup.exe');
+  expect(releaseAssetName('1.2.3')).toMatch(/^[A-Za-z0-9._-]+$/);
+});
+
 it('latest.json は、そのタグの Release に付けるインストーラーを指す', () => {
-  expect(installerFileName('1.2.3')).toBe('slide-studio_1.2.3_x64-setup.exe');
   expect(latestJson({ version: '1.2.3', signature: 'SIG' })).toEqual({
     version: '1.2.3',
     platforms: {
