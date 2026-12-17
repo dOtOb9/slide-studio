@@ -277,9 +277,9 @@ store とのつなぎは `reactView` と `PluginSlot`（ctx）が受け持つ。
 
 ## ブラウザでの動作確認
 
-Playwright はプロジェクトに入れていない。一時ディレクトリに `playwright-core` を入れ、
-Edge をデバッグポート付きで起動して `chromium.connectOverCDP('http://127.0.0.1:9333')` で接続する
-（`chromium.launch({ channel: 'msedge' })` はこの環境では起動に失敗する）。
+開発用の依存に `playwright-core` が入っている（ブラウザは付いてこないので、PC の Edge を使う）。
+`chromium.launch({ channel: 'msedge', headless: true })` で起動する（手本は `scripts/media/browser.mjs`）。
+起動に失敗するときは、Edge をデバッグポート付きで起動して `chromium.connectOverCDP('http://127.0.0.1:9333')` で接続する。
 Edge が IPv6（`::1`）だけで待ち受けることがある。つながらないときは `http://[::1]:9333` を試す。
 前のセッションの Edge が同じポートに残っていると、接続がタイムアウトする。そのときは古い Edge を止める。
 

@@ -47,7 +47,7 @@
 
 ### 🤖 AI に任せる
 
-ただの HTML なので、AI に「3 枚目を直して」と頼めます。直った後は、画面で続きから。
+ただの HTML なので、保存してから AI に「3 枚目を直して」と頼めます。直ったらファイルを開き直して、画面で続きから。
 
 </td>
 </tr>
@@ -74,11 +74,13 @@
 ### Windows で使う
 
 1. [Releases](https://github.com/dOtOb9/slide-studio/releases/latest) から `slide-studio_<版>_x64-setup.exe` をダウンロードして開く（管理者権限は要りません）。
-2. [examples/showcase/deck.html](examples/showcase/deck.html) を保存して、Slide Studio で開く。上の画像の資料が動かせます。
+2. [examples/showcase/deck.html](examples/showcase/deck.html) を開き、右上のダウンロードのボタンで保存して、Slide Studio で開く。上の画像の資料が動かせます。
 
 新しい版が出ると、アプリの中から更新できます。コード署名をしていないため、Windows が発行元の警告を出すことがあります。
 
 ### ブラウザで動かす
+
+[Node.js](https://nodejs.org/) 22 以上を入れてから、次を実行します。
 
 ```
 git clone https://github.com/dOtOb9/slide-studio.git

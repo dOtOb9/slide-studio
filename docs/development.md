@@ -4,6 +4,8 @@
 
 ## 起動
 
+[Node.js](https://nodejs.org/) 22 以上が要る。
+
 ```
 npm install
 npm run dev     # http://localhost:5173
