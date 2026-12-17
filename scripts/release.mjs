@@ -67,7 +67,10 @@ export function signatureProblem({ file, signature, pubkey, version }) {
   return null;
 }
 
+const INCLUDES_OUR_HOOKS = /^\s*!include ".*[\\/]installer[\\/]hooks\.nsh"\s*$/m;
+
 export function installerHookProblem(installerScript) {
+  if (!INCLUDES_OUR_HOOKS.test(installerScript)) return 'インストーラーの台本が hook（installer/hooks.nsh）を読み込んでいない（開いているアプリを黙って終わらせるおそれ）';
   const order = [...installerScript.matchAll(/!insertmacro (NSIS_HOOK_PREINSTALL|NSIS_HOOK_PREUNINSTALL|CheckIfAppIsRunning)\b/g)].map((m) => m[1]);
   if (order.join() === HOOK_THEN_FORCED_CLOSE_WHEN_INSTALLING_THEN_WHEN_UNINSTALLING.join()) return null;
   return `インストーラーの台本で、hook が強制終了より前に走らない（開いているアプリを黙って終わらせるおそれ）: ${order.join(' → ')}`;

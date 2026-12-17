@@ -95,16 +95,19 @@ describe('署名の確かめ（アプリの公開鍵で確かめられないも�
 });
 
 describe('インストーラーの台本の確かめ（Tauri の版を上げてテンプレートが変わっても、開いているアプリを黙って終わらせないように）', () => {
-  const ASK = { install: '!insertmacro NSIS_HOOK_PREINSTALL', uninstall: '!insertmacro NSIS_HOOK_PREUNINSTALL' };
+  const INCLUDE = '!include "C:\\x\\src-tauri\\installer\\hooks.nsh"';
+  const askIfHookWasIncluded = (name) => `  !ifmacrodef ${name}\n    !insertmacro ${name}\n  !endif`;
+  const ASK = { install: askIfHookWasIncluded('NSIS_HOOK_PREINSTALL'), uninstall: askIfHookWasIncluded('NSIS_HOOK_PREUNINSTALL') };
   const KILL = '!insertmacro CheckIfAppIsRunning "x"';
-  const script = (install, uninstall) => [...install, ...uninstall].join('\n');
+  const script = (install, uninstall) => [INCLUDE, ...install, ...uninstall].join('\n');
 
   it('入れるときも消すときも、hook が強制終了より前にあれば通る', () => {
     expect(installerHookProblem(script([ASK.install, KILL], [ASK.uninstall, KILL]))).toBeNull();
   });
 
   it.each([
-    ['hook が無い', script([KILL], [KILL])],
+    ['hook を読み込んでいない（テンプレートには、読み込んだときだけ使う行がいつもある）', script([ASK.install, KILL], [ASK.uninstall, KILL]).replace(INCLUDE, '')],
+    ['hook を使う行が無い', script([KILL], [KILL])],
     ['入れるときの hook が後', script([KILL, ASK.install], [ASK.uninstall, KILL])],
     ['消すときの hook が後', script([ASK.install, KILL], [KILL, ASK.uninstall])],
     ['強制終了の場所が変わった', script([ASK.install], [ASK.uninstall])],
