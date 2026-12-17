@@ -1,4 +1,4 @@
-﻿!define SLIDE_STUDIO_CHECKS_WHILE_UPDATED_APP_IS_STILL_EXITING 20
+﻿!define SLIDE_STUDIO_WAIT_MS_WHILE_UPDATED_APP_IS_STILL_EXITING 5000
 !define SLIDE_STUDIO_CHECK_INTERVAL_MS 250
 !define SLIDE_STUDIO_JAPANESE 1041
 !define SLIDE_STUDIO_EXIT_CODE_CANCELLED_BY_USER 1
@@ -25,14 +25,15 @@
 !macroend
 
 !macro SLIDE_STUDIO_WAIT_A_MOMENT_UNTIL_CLOSED
-  StrCpy $R2 0
+  System::Call 'kernel32::GetTickCount() i .R2'
   ${Do}
     !insertmacro SLIDE_STUDIO_SET_R0_TO_OPEN_UNLESS_PROVEN_CLOSED
+    System::Call 'kernel32::GetTickCount() i .R4'
+    IntOp $R4 $R4 - $R2
     ${If} $R0 == "closed"
-    ${OrIf} $R2 >= ${SLIDE_STUDIO_CHECKS_WHILE_UPDATED_APP_IS_STILL_EXITING}
+    ${OrIf} $R4 >= ${SLIDE_STUDIO_WAIT_MS_WHILE_UPDATED_APP_IS_STILL_EXITING}
       ${ExitDo}
     ${EndIf}
-    IntOp $R2 $R2 + 1
     Sleep ${SLIDE_STUDIO_CHECK_INTERVAL_MS}
   ${Loop}
 !macroend
