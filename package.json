@@ -13,6 +13,7 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test",
     "media": "node scripts/media/make.mjs",
+    "licenses": "node scripts/third-party-licenses.mjs write",
     "tauri": "tauri"
   },
   "dependencies": {
