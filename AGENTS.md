@@ -18,7 +18,7 @@ npm test             # 単体テスト（vitest run）
 npm run typecheck    # 型チェック（tsc -b）
 npm run lint         # lint（eslint .。src に加えて examples/ と設定ファイルも見る）
 npm run check        # 上の3つを順に
-npm run tauri dev    # デスクトップ版（Tauri）を開発用のウィンドウで開く（Windows。前提は README「起動」）
+npm run tauri dev    # デスクトップ版（Tauri）を開発用のウィンドウで開く（Windows。前提は docs/development.md「起動」）
 npm run tauri build  # デスクトップ版のリリース版とインストーラー（src-tauri/target/。git に入れない）
 ```
 
@@ -26,7 +26,7 @@ npm run tauri build  # デスクトップ版のリリース版とインストー
 （すべてのブランチへの push で走り、同じリポジトリからの PR には push の結果が付く）。
 PR ではもう1つ、`.github/workflows/pr-review-record.yml` が PR の本文に「監査役のレビュー」の記録があるかを確かめる（Draft は対象外。下記「PR の本文」。検査は `scripts/check-pr-body.mjs`）。
 
-`v*` のタグの push では `.github/workflows/release.yml` がインストーラーを作り、Release の下書きに付ける（手順は README「リリースの手順」。検査と latest.json は `scripts/release.mjs`）。
+`v*` のタグの push では `.github/workflows/release.yml` がインストーラーを作り、Release の下書きに付ける（手順は docs/development.md「リリースの手順」。検査と latest.json は `scripts/release.mjs`）。
 タグを付ける・下書きを公開するのはオーナーだけ。版は `package.json` だけに書く。署名の秘密を使う `release.yml` では、外部の action を完全なコミット SHA で固定し、版は `name:` に書く。
 
 **main のブランチ保護**（オーナーの決定 2026-11-17）: 必須のステータスは `check-body`（pr-review-record のジョブ）と `pr-ci-audit` の2つで、管理者にも適用する。
@@ -112,7 +112,8 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
       dialog プラグインを登録すると `window.confirm` が async に差し替わり、Promise（常に真）が返って `!window.confirm(...)` が素通りになるため。
       `saveFile` の `proceed` も Promise を返す。
 
-ファイル形式の仕様は README.md を参照。
+README.md は初めて見る人への紹介だけにし、細かい説明は `docs/` に書く: 使い方は docs/usage.md、ファイル形式は docs/file-format.md、プラグインは docs/plugins.md、起動・リリース・構成は docs/development.md。
+見た目・ツールバー・見本の資料（`examples/showcase/`）・アイコンを変えたら、`npm run media` で README の画像と GIF を作り直し、一緒にコミットする。
 
 ### コメントを書かない（オーナーの決定 2026-11-17）
 
@@ -126,7 +127,7 @@ deck.html ─parse─▶ Deck（Model の一部）─serialize─▶ deck.html
 | 欄の意味・単位・約束 | 型の別名（`SlidePx`、`AppOnlyIdNotSavedToFile`、`MoveIfNullElseResizeByHandle`）。別名は構造が同じなので公開している型の形は変わらない |
 | 何を確かめて何を確かめないか | 振る舞いを言い表すテスト名（「中身が本当にその形式の画像かは確かめない（…アプリは落ちないため）」） |
 | 型で網羅させる表の意図 | 変数名・型（`badValueForEveryPluginFieldOrTypeError: Record<keyof Plugin, …>`） |
-| プラグイン作者向けの約束事で、名前・型で表しきれないもの | README「プラグイン」（コードには残さない） |
+| プラグイン作者向けの約束事で、名前・型で表しきれないもの | docs/plugins.md（コードには残さない） |
 | 例外の理由（線の例外など） | 方針テストの中の表（`src/ui-policy.test.ts` の `BORDER_EXCEPTIONS`）や GitHub Actions の `name:` |
 
 - 残してよいのは**ツールへの指示**だけ（消すと動作や検査が変わるもの）: `/// <reference …/>`、`eslint-disable…`（ルール名の並びまで）、`@ts-expect-error` / `@ts-ignore`、`/* @vite-ignore */`。
@@ -154,7 +155,7 @@ Step 6 では「外部プラグインの title が文字列でない」「update
 | 外部プラグインのモジュール | default export・Plugin の各欄 | `plugins/host.ts` の `pluginFromModule` / `validatePlugin`（欄ごとのテストは `host.test.ts` の `badValueForEveryPluginFieldOrTypeError`。Plugin に欄を足すと型エラーで気づける） |
 | プラグインの関数の戻り値 | `update` / `onKey` の戻り値 | 登録簿の型 `ReceivedPlugin`（関数の欄の戻り値が `unknown`。どう呼んでも確かめずに使うと型エラー）、例外は `callPlugin` が受け止める → `looksLikeModelEnoughForScreenToRead`（欄がそろい、deck・history・images がオブジェクトで、images の値が Blob。画面が blob: の URL を作るため）/ `looksLikeMsg` |
 | プラグインの部品 | `mount` の戻り値、`ctx.dispatch` に渡す値、`ctx.subscribe` に渡す関数 | `components/PluginSlot.tsx`（関数のときだけ呼ぶ）、`plugins/host.ts` の `checkMsgFromPlugin` / `listenerFromPlugin`（`app/store.ts` の `pluginContext` から呼ぶ） |
-| 開いたファイル（deck.html） | 人や AI が書いた HTML | `model/parse.ts`（知らない書き方は読める範囲で読む。README「ファイル形式」） |
+| 開いたファイル（deck.html） | 人や AI が書いた HTML | `model/parse.ts`（知らない書き方は読める範囲で読む。docs/file-format.md） |
 | deck.html の `style` に書かれた `--el-w` / `--el-h` | 人や AI が書いた HTML、プラグインが `updateElement` で渡す `style` | `model/render.ts` の `withoutSizeVariablesWrittenInFile`（名前が文字のまま同じ宣言を描くときに捨てる。`!important` 付きでも捨てる。Deck とファイルには書かれたまま残す）と `sizeVariablesKnownFromRect`（土台の変数を `!important` 付きで一番後ろに書くので、大きさのある要素では、コメントやエスケープを付けて捨てる処理を通り抜けた宣言にも勝つ）。style の末尾が途中で切れていたら（閉じていないコメント・引用符・括弧、末尾の `\`）、`closedLikeCssParserClosesAtEndOfInput` が入力の終わりで CSS が閉じるのと同じに閉じてから土台の変数を足す（土台の宣言が前の宣言に飲み込まれないように。PR #34）。宣言の切り分け（`scanInlineStyleLikeCssParser`）は CSS の字句に合わせ、コメント・引用符（16 進のエスケープの後ろの空白、`\` と改行の行の続きを含む）・括弧・`<!--` を考え、引用符の無い `url(` は名前の頭から `url` のとき（`@url(`・`#url(`・`-url(`・`1url(`・エスケープの直後は除く。`\75rl(` は url）だけにする（jsdom では確かめられないので、ランダムな入力を Edge で描いて確かめた。PR #34）。大きさの無い要素では、名前を文字のまま比べるので、コメントやエスケープを付けて書いたものまでは捨てずに残る（落ちずに見た目が変わるだけ）。テストは `render.test.ts`（「ファイルに書かれた --el-w / --el-h（外から来る値）」） |
 | deck.html の img の src | 画像のパス | `model/images.ts` の `isImagePath`（images/ 直下・決まった拡張子だけを管理対象にする。通らないものはただの文字列として残す） |
 | images/ から読んだファイル | 人や AI が置いたファイル | `model/images.ts` の `checkImageFile`（File でない・空・画像でない型・50MB 超は読まずに理由をコンソールへ。ほかの画像は読む）。`io/file.browser.ts` と `platform/desktopFiles.ts` の `readImageFiles` から呼ぶ（デスクトップ版は読む前に `fileSize` で大きさを見て、50MB 超は `tooLargeImageReason` で断り、中身を IPC で運ばない） |
@@ -247,7 +248,7 @@ store とのつなぎは `reactView` と `PluginSlot`（ctx）が受け持つ。
 ### 土台を触ってよいとき
 
 - `plugin-api` に無いものが要る（例: Deck の新しい編集関数）→ `model/commands.ts` などに足し、`plugin-api/index.ts` から公開して `API_VERSION` のマイナーを上げる。
-- 新しいファイル形式を足す → `model/` の parse / serialize と README の「ファイル形式」を更新し、ラウンドトリップのテストを書く。
+- 新しいファイル形式を足す → `model/` の parse / serialize と docs/file-format.md を更新し、ラウンドトリップのテストを書く。
 - どちらも、そのプラグインの作業とは**別のコミット**にし、理由を書く。並列で作業しているなら、制御役に先に知らせる
   （`plugin-api/index.ts` と `API_VERSION` は並列の作業で衝突しやすい。共有面の変更は土台の PR として先に単独で出す。下記「PR の分け方と積み重ね」）。
 - 操作をまたいで覚える値（例: 「書式のコピー」で写した書式）は、土台を触らずに `model.plugins[名前]` に持つ。
@@ -255,7 +256,7 @@ store とのつなぎは `reactView` と `PluginSlot`（ctx）が受け持つ。
 
 ### 合流（制御役の仕事）
 
-- README の「操作」の表は、各プラグインのブランチでは更新しない。プラグインの PR がマージされた後、制御役が作業役に表をまとめて更新させ、
+- docs/usage.md の「操作」の表は、各プラグインのブランチでは更新しない。プラグインの PR がマージされた後、制御役が作業役に表をまとめて更新させ、
   ふつうのタスクと同じ作業ループで PR にする（文書だけの変更でもループの監査役がレビューし、PR・CI の監査役が確かめる）。同じ表を並列で書き換えると衝突するため。
 - プラグインの PR がそろってマージされたら、制御役が**合流の確認のために新しい PR・CI の監査役を1人起動し**、main の先頭で `npm run check` とブラウザ確認を通させる
   （CI は PR ごとにしか見ていないため。手順は `.claude/agents/pr-auditor.md`「合流の確認（PR なし）」）。
@@ -268,7 +269,7 @@ store とのつなぎは `reactView` と `PluginSlot`（ctx）が受け持つ。
 - **ラベルは最小限。** ボタンはアイコンで示し、説明の文字はツールチップ（`title` 属性）へ。置き場所の文脈（どこにあるか）で意味が伝わるようにする。
   アイコンだけのボタンには `aria-label` も付ける（`title` と同じ文言でよい）。
 - 色は `index.css` の `:root` に CSS 変数としてまとめ、部品ごとに色を決め打ちしない（プラグインの部品も同じ変数を使える）。
-- プラグインの部品も同じ見た目にする。共通のクラス名（README「プラグイン」の「部品の見た目」）を使う。
+- プラグインの部品も同じ見た目にする。共通のクラス名（docs/plugins.md の「部品の見た目」）を使う。
 - アイコンは `lucide-react`（同梱の部品）。アイコンだけのボタンは `components/IconButton.tsx` を使う。
 - `src/ui-policy.test.ts` が、src の CSS と `components/` を読んで上の方針（線・色の変数・`.button` / `.icon-button` の背景の上書き・IconButton）を確かめている。
   線を例外として使うときは、`src/ui-policy.test.ts` の `BORDER_EXCEPTIONS` に「ファイル セレクタ → 宣言」と理由を1行足す（宣言1つごと。同じセレクタに別の線を足すと落ちる。CSS にはコメントを書かない）。
@@ -323,7 +324,7 @@ msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<一時ディ
 - 承認の判断は監査役だけがする。制御役は、作業役の報告や CI の結果を見て「承認」と書かない（PR #4 の再発防止）。
 - **マージは原則として所有者（人間）がする。** 制御役がマージしてよい例外の条件（オーナーの決定 2026-11-17）:
   - 制御役がマージしてよいのは、PR・CI の監査役が承認した、**依存の更新と文書だけの PR**（アプリの動きを変えないもの。
-    例: npm audit の依存更新、README の表の更新、AGENTS.md の変更）。それ以外の main へのマージは所有者がする。
+    例: npm audit の依存更新、docs/ の表の更新、AGENTS.md の変更）。それ以外の main へのマージは所有者がする。
   - 当てはまるかは PR・CI の監査役が報告の「PR の種類」に書く。判断に迷う PR（コードと文書が混ざる等）は、制御役がマージせず所有者に回す。
   - 例外のマージでも、`check-body` と `pr-ci-audit` の両方が緑になってからマージする（上記「コマンド」の main のブランチ保護。印を省いてマージしない）。
 
