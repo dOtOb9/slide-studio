@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft-release:
+    name: Windows 版を作り、Release の下書きに付ける（公開は人がする）
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: actions/setup-node v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: main に入っていないコミットはリリースしない
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::タグのコミットが main に入っていない"; exit 1; }
+      - name: タグの版・公開鍵・秘密がそろっているか確かめる
+        run: node scripts/release.mjs check
+        env:
+          SIGNING_KEY_IS_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          SIGNING_PASSWORD_IS_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+      - run: npm ci
+      - run: npm run check
+      - name: アプリをビルドする（秘密を渡さない）
+        run: npm run tauri -- build --ci --no-bundle -- --locked
+      - name: インストーラーを作って署名する
+        run: npm run tauri -- bundle --ci --bundles nsis --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: 署名をアプリの公開鍵で確かめ、latest.json と、空白の無い名前の添付ファイルを作る
+        run: node scripts/release.mjs latest-json
+      - name: Release の下書きを作る
+        working-directory: src-tauri/target/release/release-assets
+        run: |
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            echo "::error::$RELEASE_TAG の Release がもうある。下書きなら消してからやり直す"
+            exit 1
+          fi
+          installer="slide-studio_${RELEASE_TAG#v}_x64-setup.exe"
+          gh release create "$RELEASE_TAG" "$installer" "$installer.sig" latest.json --draft --verify-tag --title "Slide Studio $RELEASE_TAG" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

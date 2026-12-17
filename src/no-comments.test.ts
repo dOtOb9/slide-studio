@@ -109,7 +109,7 @@ describe('コードにコメントを書かない（意図は名前・型・関�
     expect(Object.keys(cssFiles)).toEqual(expect.arrayContaining(['/src/index.css', '/src/plugins/images/style.css']));
     expect(Object.keys(htmlFiles)).toEqual(expect.arrayContaining(['/index.html', '/src/samples/sample-deck.html']));
     expect(Object.keys(workflowFilesInDotDirectory)).toEqual(
-      expect.arrayContaining(['.github/workflows/ci.yml', '.github/workflows/pr-review-record.yml']),
+      expect.arrayContaining(['.github/workflows/ci.yml', '.github/workflows/pr-review-record.yml', '.github/workflows/release.yml']),
     );
     expect(Object.keys(rustFiles)).toEqual(
       expect.arrayContaining(['/src-tauri/src/main.rs', '/src-tauri/src/lib.rs', '/src-tauri/build.rs']),
