@@ -5,7 +5,7 @@ Slide Studio の Windows 版（インストーラーとアプリ）には、次�
 MPL-2.0 などのソースは、それぞれの「入手先」から入手できる。
 
 このファイルは scripts/third-party-licenses.mjs が作る（手で直さない）。
-依存の指紋（sha256）: b05245149bf202bd7a717f4f59dc55d4e42b2d721218e3575da94c0963b34f55
+依存の指紋（sha256）: a09cf9f189c0fe5727b419da411062b1d9b3d4d02624b824df46a536f36930fe
 
 == npm のパッケージ（画面の JavaScript に入るもの）（10 件）==
 

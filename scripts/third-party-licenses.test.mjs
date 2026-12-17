@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  BUNDLED_FROM_DEV_DEPENDENCIES_BY_BUILD,
   COMPONENTS_OUTSIDE_PACKAGE_MANAGERS,
   componentsCheckProblems,
   cratesInTree,
@@ -11,6 +14,7 @@ import {
   lockedVersionsFrom,
   npmPackagesShippedInApp,
   offlineProblems,
+  packagesImportedBy,
   parseLicenseExpression,
   renderNotices,
   staleProblem,
@@ -189,5 +193,32 @@ describe('作り直し忘れ（Rust も通信も使わずに確かめる）', ()
 
   it('コミットした一覧は、今の package-lock.json・Cargo.toml・Cargo.lock・補った全文・作り方と合っている', () => {
     expect(offlineProblems()).toEqual([]);
+  });
+});
+
+describe('画面のコードが使う部品が、一覧に載る部品に入っているか', () => {
+  it('import の文字から部品の名前を取り出し、相対・絶対・virtual: や node: のものは除く', () => {
+    const source = [
+      "import React from 'react';",
+      "import { createRoot } from 'react-dom/client';",
+      "import type { Window } from '@tauri-apps/api/window';",
+      "export { x } from 'zustand/vanilla';",
+      "import './index.css';",
+      "import player from './player.js?raw';",
+      "import x from '/src/a';",
+      "import y from 'virtual:z';",
+      "const lazy = import('lucide-react');",
+    ].join('\n');
+    expect(packagesImportedBy(source)).toEqual(['react', 'react-dom', '@tauri-apps/api', 'zustand', 'lucide-react']);
+  });
+
+  it('src のテスト以外のコードが import する部品は、dependencies か BUNDLED_FROM_DEV_DEPENDENCIES_BY_BUILD にある（devDependencies の部品は一覧に載らないため）', () => {
+    const shippedSources = readdirSync('src', { recursive: true })
+      .map((name) => String(name).replace(/\\/g, '/'))
+      .filter((name) => /\.(ts|tsx|js|mjs|jsx)$/.test(name) && !/\.test\.[jt]sx?$/.test(name) && !name.endsWith('.d.ts'));
+    const listed = new Set([...Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies), ...BUNDLED_FROM_DEV_DEPENDENCIES_BY_BUILD]);
+    const unlisted = shippedSources.flatMap((name) => packagesImportedBy(readFileSync(join('src', name), 'utf8')).filter((pkg) => !listed.has(pkg)).map((pkg) => `src/${name}: ${pkg}`));
+    expect(shippedSources.length).toBeGreaterThan(50);
+    expect(unlisted).toEqual([]);
   });
 });

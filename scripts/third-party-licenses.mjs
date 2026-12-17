@@ -177,6 +177,16 @@ function readSupplement(relativePath) {
 const withoutEmail = (person) => person.replace(/\s*<[^>]*>/g, '').trim();
 const plainRepository = (url) => (url ? String(url).replace(/^git\+/, '').replace(/\.git$/, '') : null);
 
+const IMPORT_SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g;
+const isRelativeOrAbsoluteOrVirtual = (specifier) => specifier.startsWith('.') || specifier.startsWith('/') || specifier.includes(':');
+
+export function packagesImportedBy(source) {
+  return [...source.matchAll(IMPORT_SPECIFIER)]
+    .map(([, specifier]) => specifier)
+    .filter((specifier) => !isRelativeOrAbsoluteOrVirtual(specifier))
+    .map((specifier) => specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/'));
+}
+
 export function npmPackagesShippedInApp(packageLock, roots) {
   const packages = packageLock.packages;
   const resolve = (fromPath, name) => {
