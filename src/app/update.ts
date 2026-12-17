@@ -12,6 +12,7 @@ import { resizeRect } from '../model/geometry';
 import { acceptImages } from '../model/images';
 import type { Deck } from '../model/types';
 import { isPluginMsg, pluginKey, updatePlugin } from '../plugins/host';
+import { isAppUpdateMsg, refuseEditsThatQuittingWouldLose, updateAppUpdate } from './appUpdate';
 import {
   clampSlide,
   currentSlideId,
@@ -31,12 +32,17 @@ const ARROW_STEP_PX = 1;
 const ARROW_STEP_WITH_SHIFT_PX = 10;
 
 export function update(model: Model, msg: Msg): Model {
+  return refuseEditsThatQuittingWouldLose(model, updateEvenWhileQuitting(model, msg));
+}
+
+function updateEvenWhileQuitting(model: Model, msg: Msg): Model {
   if (isPluginMsg(msg)) return updatePlugin(model, msg);
+  if (isAppUpdateMsg(msg)) return updateAppUpdate(model, msg);
 
   switch (msg.type) {
     case 'DeckLoaded': {
       const pluginStateOutlivesFiles = model.plugins;
-      return { ...initModel(msg.deck, msg.fileName), plugins: pluginStateOutlivesFiles, canReadFolder: msg.canReadFolder === true };
+      return { ...initModel(msg.deck, msg.fileName), plugins: pluginStateOutlivesFiles, appUpdate: model.appUpdate, canReadFolder: msg.canReadFolder === true };
     }
 
     case 'DeckSaved':

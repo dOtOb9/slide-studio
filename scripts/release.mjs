@@ -3,6 +3,13 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const RELEASE_DOWNLOADS = 'https://github.com/dOtOb9/slide-studio/releases/download';
+const GENERATED_INSTALLER_SCRIPT = 'src-tauri/target/release/nsis/x64/installer.nsi';
+const HOOK_THEN_FORCED_CLOSE_WHEN_INSTALLING_THEN_WHEN_UNINSTALLING = [
+  'NSIS_HOOK_PREINSTALL',
+  'CheckIfAppIsRunning',
+  'NSIS_HOOK_PREUNINSTALL',
+  'CheckIfAppIsRunning',
+];
 const BUNDLE_FOLDER = 'src-tauri/target/release/bundle/nsis';
 const RELEASE_ASSETS_FOLDER = 'src-tauri/target/release/release-assets';
 const THREE_NUMBERS = /^\d+\.\d+\.\d+$/;
@@ -60,6 +67,15 @@ export function signatureProblem({ file, signature, pubkey, version }) {
   return null;
 }
 
+const INCLUDES_OUR_HOOKS = /^\s*!include ".*[\\/]installer[\\/]hooks\.nsh"\s*$/m;
+
+export function installerHookProblem(installerScript) {
+  if (!INCLUDES_OUR_HOOKS.test(installerScript)) return 'インストーラーの台本が hook（installer/hooks.nsh）を読み込んでいない（開いているアプリを黙って終わらせるおそれ）';
+  const order = [...installerScript.matchAll(/!insertmacro (NSIS_HOOK_PREINSTALL|NSIS_HOOK_PREUNINSTALL|CheckIfAppIsRunning)\b/g)].map((m) => m[1]);
+  if (order.join() === HOOK_THEN_FORCED_CLOSE_WHEN_INSTALLING_THEN_WHEN_UNINSTALLING.join()) return null;
+  return `インストーラーの台本で、hook が強制終了より前に走らない（開いているアプリを黙って終わらせるおそれ）: ${order.join(' → ')}`;
+}
+
 export const bundledInstallerName = (productName, version) => `${productName}_${version}_x64-setup.exe`;
 export const releaseAssetName = (version) => `slide-studio_${version}_x64-setup.exe`;
 
@@ -99,14 +115,17 @@ function writeReleaseAssets(pubkey = readPubkey()) {
   const version = readVersion();
   const installer = `${BUNDLE_FOLDER}/${bundledInstallerName(readTauriConfig().productName, version)}`;
   const signature = readFileSync(`${installer}.sig`, 'utf8').trim();
-  const problem = signatureProblem({ file: readFileSync(installer), signature, pubkey, version });
-  if (problem) failWith([problem]);
+  const problems = [
+    signatureProblem({ file: readFileSync(installer), signature, pubkey, version }),
+    installerHookProblem(readFileSync(GENERATED_INSTALLER_SCRIPT, 'utf8')),
+  ].filter((problem) => problem !== null);
+  if (problems.length > 0) failWith(problems);
   const asset = `${RELEASE_ASSETS_FOLDER}/${releaseAssetName(version)}`;
   mkdirSync(RELEASE_ASSETS_FOLDER, { recursive: true });
   copyFileSync(installer, asset);
   copyFileSync(`${installer}.sig`, `${asset}.sig`);
   writeFileSync(`${RELEASE_ASSETS_FOLDER}/latest.json`, `${JSON.stringify(latestJson({ version, signature }), null, 2)}\n`);
-  console.log(`署名を確かめて Release に付けるファイルを ${RELEASE_ASSETS_FOLDER} に置いた（版 ${version}）。`);
+  console.log(`署名とインストーラーの台本を確かめて Release に付けるファイルを ${RELEASE_ASSETS_FOLDER} に置いた（版 ${version}）。`);
 }
 
 const runDirectlyByNodeNotImportedByTest = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

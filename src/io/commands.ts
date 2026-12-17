@@ -14,6 +14,7 @@ import { parseDeck } from '../model/parse';
 import { runExporter, type ExporterEntry } from '../plugins/host';
 import { platform } from '../platform';
 import { openFile, readImageFiles, requestFolder, saveExportedFile, saveFile } from './file';
+import { writeFileUnlessAppIsQuitting } from './fileWrites';
 import { deckHtml } from './images';
 
 const dispatch = (msg: Msg) => useStore.getState().dispatch(msg);
@@ -62,7 +63,9 @@ async function loadMissingImages(): Promise<string[]> {
   return result.problems;
 }
 
-export async function saveDeck(saveAs = false) {
+export const saveDeck = (saveAs = false) => writeFileUnlessAppIsQuitting(() => writeDeck(saveAs));
+
+async function writeDeck(saveAs: boolean) {
   const { deck: deckAsOfSaveStart, fileName, images, canReadFolder } = getModel();
   try {
     const proceed = async (dest: SaveDestination) => {
@@ -84,7 +87,9 @@ export async function saveDeck(saveAs = false) {
   }
 }
 
-export async function exportDeck(entry: ExporterEntry) {
+export const exportDeck = (entry: ExporterEntry) => writeFileUnlessAppIsQuitting(() => writeExport(entry));
+
+async function writeExport(entry: ExporterEntry) {
   const { deck, fileName, images, canReadFolder } = getModel();
   const missing = missingImagePaths(deck, images).length;
   if (missing > 0 && !(await platform.ask(missingImagesExportQuestion(missing, canReadFolder)))) return;

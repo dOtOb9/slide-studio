@@ -168,7 +168,11 @@ export function updatePlugin(model: Model, msg: PluginMsg): Model {
     console.error(`プラグイン ${plugin.name} の update が Model を返しませんでした`);
     return model;
   }
-  return next;
+  return withAppUpdateThatPluginsCannotChange(next, model);
+}
+
+function withAppUpdateThatPluginsCannotChange(next: Model, before: Model): Model {
+  return next.appUpdate === before.appUpdate ? next : { ...next, appUpdate: before.appUpdate };
 }
 
 export const MODEL_KEYS: Record<keyof Model, true> = {
@@ -185,6 +189,7 @@ export const MODEL_KEYS: Record<keyof Model, true> = {
   plugins: true,
   images: true,
   canReadFolder: true,
+  appUpdate: true,
 };
 
 function looksLikeModelEnoughForScreenToRead(value: unknown, before: Model): value is Model {
@@ -223,8 +228,14 @@ export function pluginKey(model: Model, key: KeyInput, update: (model: Model, ms
   return null;
 }
 
+const APP_UPDATE_MSG_PREFIX = 'AppUpdate';
+
 export function checkMsgFromPlugin(value: unknown): value is Msg {
-  if (looksLikeMsg(value)) return true;
+  if (looksLikeMsg(value)) {
+    if (!value.type.startsWith(APP_UPDATE_MSG_PREFIX)) return true;
+    console.error('プラグインの部品からは、アプリの更新の Msg を送れません', value);
+    return false;
+  }
   console.error('プラグインの部品が Msg ではないものを dispatch しました', value);
   return false;
 }

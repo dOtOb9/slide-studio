@@ -26,6 +26,13 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/dOtOb9/slide-studio/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUyRDVGODVERkZBM0RCNTIKUldSUzI2UC9YZmpWVWxwU0s3Wjc1M1pLZDBIU1lVWVFjWkttaFZsY3dGYkhNdk5jYi8xeDV0T3oK",
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "publisher": "dOtOb9",
@@ -40,6 +47,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "installer/hooks.nsh",
         "languages": ["Japanese", "English"]
       }
     }

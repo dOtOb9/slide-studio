@@ -25,6 +25,8 @@ const rustFiles = import.meta.glob<string>(['/src-tauri/src/**/*.rs', '/src-taur
 });
 const cargoManifests = import.meta.glob<string>('/src-tauri/Cargo.toml', { query: '?raw', import: 'default', eager: true });
 
+const installerScripts = import.meta.glob<string>('/src-tauri/installer/*.nsh', { query: '?raw', import: 'default', eager: true });
+
 const ESLINT_RULE_NAMES_ONLY = String.raw`(\s+[\w@/-]+(\s*,\s*[\w@/-]+)*)?`;
 
 const TOOL_DIRECTIVES_WITHOUT_EXPLANATION = [
@@ -82,6 +84,9 @@ const withoutQuotedYamlStrings = (line: string) => line.replace(/'[^']*'|"[^"]*"
 const yamlCommentLines = (text: string) =>
   text.split('\n').filter((line) => /(^|\s)#/.test(withoutQuotedYamlStrings(line)));
 const tomlCommentLines = yamlCommentLines;
+const withoutNsisStrings = (line: string) => line.replace(/"(?:\$\\.|[^"])*"/g, '""');
+const nsisCommentLines = (text: string) =>
+  text.split('\n').filter((line) => /(^|\s)[;#]|\/\*/.test(withoutNsisStrings(line)));
 const withoutRustStrings = (line: string) => line.replace(/"(?:\\.|[^"\\])*"/g, '""');
 const rustCommentLines = (text: string) => text.split('\n').filter((line) => /\/\/|\/\*/.test(withoutRustStrings(line)));
 
@@ -114,6 +119,7 @@ describe('コードにコメントを書かない（意図は名前・型・関�
     expect(Object.keys(rustFiles)).toEqual(
       expect.arrayContaining(['/src-tauri/src/main.rs', '/src-tauri/src/lib.rs', '/src-tauri/build.rs']),
     );
+    expect(Object.keys(installerScripts)).toEqual(['/src-tauri/installer/hooks.nsh']);
     expect(Object.keys(cargoManifests)).toEqual(['/src-tauri/Cargo.toml']);
   });
 
@@ -135,6 +141,10 @@ describe('コードにコメントを書かない（意図は名前・型・関�
 
   it('デスクトップ版の Rust（src-tauri）にコメントが無い（#![…] などの属性はコメントではない）', () => {
     expect(commentsPerFile(rustFiles, (_, text) => rustCommentLines(text))).toEqual([]);
+  });
+
+  it('インストーラーの hook（NSIS）にコメントが無い', () => {
+    expect(commentsPerFile(installerScripts, (_, text) => nsisCommentLines(text))).toEqual([]);
   });
 
   it('Cargo.toml にコメントの行が無い', () => {
@@ -203,6 +213,10 @@ describe('コメントの見つけ方', () => {
 
   it('TOML のコメントの行を見つけ、引用符の中の # は数えない', () => {
     expect(tomlCommentLines('# x\nname = "a#b"\nversion = "1" # y')).toEqual(['# x', 'version = "1" # y']);
+  });
+
+  it('NSIS の ; と # と /* のコメントを見つけ、引用符の中は数えない', () => {
+    expect(nsisCommentLines('; a\nQuit # b\n/* c */\nStrCpy $0 "x ; y # z"')).toEqual(['; a', 'Quit # b', '/* c */']);
   });
 
   it('YAML の行末のコメントも見つけ、引用符の中や ${{ }} の中の # は数えない', () => {

@@ -20,5 +20,6 @@ export function createBrowserPlatform(page: Window = window, files: FileAccess =
       page.document.title = title;
     },
     guardCloseWhileUnsaved: (hasUnsavedChanges) => keepPageOpenWhileUnsaved(page, hasUnsavedChanges),
+    checkForUpdate: async () => null,
   };
 }
