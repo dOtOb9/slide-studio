@@ -36,7 +36,11 @@ npm run tauri build   # リリース版とインストーラーを作る（署�
 - 初回は Rust の依存を取ってくるので数分かかる（2回目からは変更した分だけ）。`npm run tauri build` の初回は、インストーラーを作る道具（NSIS）も取ってくる。
 - できるもの（`src-tauri/target/release/`）: `slide-studio.exe`（そのまま動く）、`bundle/nsis/Slide Studio_<版>_x64-setup.exe`（インストーラー。管理者権限なしで、使っている人だけに入る）。
 - デスクトップ版だけの動き（`src/platform/`）:
-  - ウィンドウのタイトルに未保存の印（●）とファイル名を出す。保存していない変更があるとき、ウィンドウを閉じる前に確かめる（キャンセルで閉じない）。
+  - ウィンドウのタイトルに未保存の印（●）とファイル名と、アプリの版を出す（例: `● deck.html - Slide Studio 0.1.1`）。
+    版は `package.json` の `version` をビルドのときに埋め込む（`platform/index.ts` が import する。Tauri もアプリの版を同じ `package.json` から読むので、インストールした版と一致する。
+    Tauri の `getVersion` は使わない。問い合わせの権限 `core:app:allow-version` を足さずに済み、起動した瞬間から版の付いたタイトルを出せるため）。
+    Web 版のタブのタイトルには版を出さない（今までどおり `deck.html - Slide Studio`。Web 版は開くたびに最新が読まれ、版を確かめる場面が無いため）。
+  - 保存していない変更があるとき、ウィンドウを閉じる前に確かめる（キャンセルで閉じない）。
   - 開く・保存・書き出しは Windows の「開く」「名前を付けて保存」の画面で選ぶ。開いたファイルの隣の `images/` は、そのまま読み書きする
     （「フォルダへのアクセスを許可」のボタンと、ブラウザの英語の許可の画面は出ない）。保存では `images/` が無ければ作る。
   - 確かめる・知らせる画面は、タイトルが「Slide Studio」、ボタンが「OK」「キャンセル」のアプリの画面で出る。
@@ -112,6 +116,7 @@ src/
     msg.ts          Msg（起こりうる出来事）
     update.ts       update(model, msg) → model、元に戻す／やり直し
     store.ts        Model を保持して dispatch を受ける（Zustand）
+    windowTitle.ts  ウィンドウのタイトルの文字（● とファイル名とアプリの名前を並べる。版を付けるのは platform）
   model/          ← ファイル形式と Deck の操作（React に依存しない、テストあり）
     types.ts        データ構造
     parse.ts        HTML → Deck
@@ -142,8 +147,9 @@ src/
     commands.ts          開く・保存の手順（終わったら Msg を送る）
     plugins.ts           外部プラグインの読み込み（ファイル・URL から import()）
   platform/       ← ブラウザ版とデスクトップ版（Tauri）で違うところだけ（起動時に1回選ぶ）
-    index.ts             isTauri() で browser / desktop のどちらかを選んで platform として渡す
-    types.ts             Platform の形（files・ask・tell・タイトル・閉じる前の確認）
+    index.ts             isTauri() で browser / desktop のどちらかを選んで platform として渡す。デスクトップ版には package.json の版を渡す
+    types.ts             Platform の形（files・ask・tell・タイトルとそこに出すアプリの名前・閉じる前の確認）
+    appName.ts           アプリの名前（タイトルとダイアログに出す）。デスクトップ版はタイトルで後ろに版を付ける
     browser.ts           document.title と beforeunload・window.confirm と alert・io/file.browser.ts（今までどおり）
     desktop.ts           ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）。確かめる・知らせるは dialog の画面
     desktopFiles.ts      デスクトップ版の FileAccess（開く・保存はネイティブの画面、読み書きは fs。開いたファイルの隣の images/）

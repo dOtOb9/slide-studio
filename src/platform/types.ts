@@ -14,6 +14,7 @@ export interface Platform {
   files: FileAccess;
   ask(question: string): Promise<boolean>;
   tell(message: string): Promise<void>;
+  appNameInTitle: string;
   showWindowTitle(title: string): void;
   guardCloseWhileUnsaved(hasUnsavedChanges: () => boolean): StopGuarding;
   checkForUpdate(): Promise<AvailableUpdate | null>;

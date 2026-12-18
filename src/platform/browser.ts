@@ -1,5 +1,6 @@
 import { browserFileAccess } from '../io/file.browser';
 import type { FileAccess } from '../io/fileAccess';
+import { APP_NAME } from './appName';
 import type { Platform, StopGuarding } from './types';
 
 export function keepPageOpenWhileUnsaved(page: Window, hasUnsavedChanges: () => boolean): StopGuarding {
@@ -16,6 +17,7 @@ export function createBrowserPlatform(page: Window = window, files: FileAccess =
     files,
     ask: async (question) => page.confirm(question),
     tell: async (message) => page.alert(message),
+    appNameInTitle: APP_NAME,
     showWindowTitle: (title) => {
       page.document.title = title;
     },

@@ -1,5 +1,6 @@
 import type { Window as TauriWindow } from '@tauri-apps/api/window';
 import type { FileAccess } from '../io/fileAccess';
+import { APP_NAME } from './appName';
 import { keepPageOpenWhileUnsaved } from './browser';
 import type { AvailableUpdate, Platform, StopGuarding } from './types';
 
@@ -51,6 +52,7 @@ export function createDesktopPlatform(
   files: FileAccess,
   dialogs: DesktopDialogs,
   checkForUpdate: () => Promise<AvailableUpdate | null>,
+  appVersion: string,
   page: Window = window,
 ): Platform {
   return {
@@ -58,6 +60,7 @@ export function createDesktopPlatform(
     files,
     ask: (question) => dialogs.ask(question),
     tell: (message) => dialogs.tell(message),
+    appNameInTitle: `${APP_NAME} ${appVersion}`,
     showWindowTitle: (title) => {
       page.document.title = title;
       appWindow.setTitle(title).catch((e: unknown) => console.warn('ウィンドウのタイトルを変えられませんでした', e));
