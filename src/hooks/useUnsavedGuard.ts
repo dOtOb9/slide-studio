@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { isDirty } from '../app/model';
 import { getModel, useModel } from '../app/store';
+import { windowTitle } from '../app/windowTitle';
 import { platform } from '../platform';
 
 export function useUnsavedGuard() {
@@ -8,7 +9,7 @@ export function useUnsavedGuard() {
   const dirty = useModel(isDirty);
 
   useEffect(() => {
-    platform.showWindowTitle(`${dirty ? '● ' : ''}${fileName} - Slide Studio`);
+    platform.showWindowTitle(windowTitle(fileName, dirty, platform.appVersionShownInTitle));
   }, [fileName, dirty]);
 
   useEffect(() => platform.guardCloseWhileUnsaved(() => isDirty(getModel())), []);

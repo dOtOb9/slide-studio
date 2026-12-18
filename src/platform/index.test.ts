@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import packageJson from '../../package.json';
 
 type GlobalWithTauriFlag = typeof globalThis & { isTauri?: boolean };
 
@@ -107,6 +108,22 @@ describe('起動時に platform を1回だけ選ぶ', () => {
   it('Tauri の中ならデスクトップ版', async () => {
     startTauriMock();
     expect((await loadPlatformFresh()).kind).toBe('desktop');
+  });
+});
+
+describe('タイトルに出す版（版を書く場所は package.json だけ）', () => {
+  it('デスクトップ版は package.json の version を出す', async () => {
+    startTauriMock();
+    expect((await loadPlatformFresh()).appVersionShownInTitle).toBe(packageJson.version);
+  });
+
+  it('Tauri もアプリの版を package.json から読む（タイトルの版とインストールした版が同じ出どころ）', () => {
+    const versions = Object.values(tauriConfigs).map((text) => (JSON.parse(text) as { version?: string }).version);
+    expect(versions.filter((version) => version !== undefined)).toEqual(['../package.json']);
+  });
+
+  it('ブラウザ版は版を出さない（タブのタイトルは今までどおり）', async () => {
+    expect((await loadPlatformFresh()).appVersionShownInTitle).toBeNull();
   });
 });
 

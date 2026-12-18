@@ -48,7 +48,7 @@ function fakeDialogs(answer = true) {
 }
 
 const desktopWith = (appWindow: DesktopWindow, dialogs: DesktopDialogs = fakeDialogs()) =>
-  createDesktopPlatform(appWindow, filesNotUsedByTheseTests, dialogs, async () => null);
+  createDesktopPlatform(appWindow, filesNotUsedByTheseTests, dialogs, async () => null, '0.1.1');
 
 const startedGuards: StopGuarding[] = [];
 

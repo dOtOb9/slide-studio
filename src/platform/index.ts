@@ -8,6 +8,7 @@ import { tauriFileApis } from './desktopFileApis';
 import { createDesktopFileAccess } from './desktopFiles';
 import { createDesktopUpdateCheck } from './desktopUpdates';
 import type { Platform } from './types';
+import { version as appVersionFromPackageJsonWhichTauriAlsoReads } from '../../package.json';
 
 export type { AvailableUpdate, Platform } from './types';
 
@@ -23,6 +24,7 @@ function createPlatformInsideTauri(): Platform {
       () => check({ timeout: GIVE_UP_CHECKING_FOR_UPDATE_AFTER_MS }),
       () => appWindow.show(),
     ),
+    appVersionFromPackageJsonWhichTauriAlsoReads,
   );
 }
 
