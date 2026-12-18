@@ -115,6 +115,8 @@ body {
   top: calc(100% + 4px);
   right: 12px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 100% - 12px);
+  overflow-y: auto;
   z-index: 10;
   width: 400px;
   padding: 12px;
