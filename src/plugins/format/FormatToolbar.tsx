@@ -157,7 +157,7 @@ export function FormatToolbar({ model, dispatch }: PluginViewProps) {
           <ALargeSmall />
           <span className="format-size-value">{f.fontSize ?? f.fontSizeNotInPx ?? ''}</span>
         </span>
-        <span className="icon-button-label">{sizeLabel}</span>
+        <span className="icon-button-label" aria-hidden="true">{sizeLabel}</span>
         <select
           value={selectedSizeOption(f)}
           disabled={disabled}

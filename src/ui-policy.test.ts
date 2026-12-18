@@ -195,7 +195,7 @@ describe('UI の方針', () => {
     expect(nameDiffersFromLabel).toEqual([]);
     expect(opened.size).toBeGreaterThanOrEqual(6);
     expect(seen.size).toBeGreaterThan(40);
-    expect([...seen.values()]).toEqual(expect.arrayContaining(['開く', '新スライド', '付箋', '更新', 'なし', '次へ', '取り除く', '文字サイズ']));
+    expect([...seen.values()]).toEqual(expect.arrayContaining(['開く', '新スライド', '付箋', 'アプリ更新', 'ファイルから', 'なし', '次へ', '取り除く', '文字サイズ']));
     act(() => root.unmount());
     vi.unstubAllGlobals();
   });

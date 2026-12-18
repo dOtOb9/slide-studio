@@ -58,7 +58,7 @@ export function Toolbar() {
       <div className="group">
         <span className="icon-button select-button" title="新しいスライド (Ctrl+M)">
           <Plus />
-          <span className="icon-button-label">新スライド</span>
+          <span className="icon-button-label" aria-hidden="true">新スライド</span>
           <select
             value=""
             aria-label="新スライド（レイアウトを選ぶ）"

@@ -34,7 +34,7 @@ export function AppUpdateButton() {
 
   return (
     <div className="app-update">
-      <IconButton label="更新" title={tooltipOf(update)} disabled={!canPress} onClick={() => void updateApp()}>
+      <IconButton label="アプリ更新" title={tooltipOf(update)} disabled={!canPress} onClick={() => void updateApp()}>
         {update.phase === 'ready' || update.phase === 'installing' ? <RefreshCw /> : <Download />}
       </IconButton>
       {progress && (

@@ -59,7 +59,7 @@ export function PluginManager() {
           </ul>
 
           <div className="plugin-load">
-            <IconButton label="ファイル" title="ファイルから読み込む" onClick={() => void loadPluginFromFile()}>
+            <IconButton label="ファイルから" title="ファイルから読み込む" onClick={() => void loadPluginFromFile()}>
               <FileUp />
             </IconButton>
             <form

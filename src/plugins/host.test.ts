@@ -529,7 +529,7 @@ describe('pluginFromModule（外部プラグインのモジュール）', () => 
 });
 
 describe('API 1.8（ボタンの目に見えるラベルのクラス .icon-button-label）の後方互換', () => {
-  it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7'])('apiVersion %s のプラグインも登録でき、ラベルの無いアイコンだけのボタンの部品もそのまま出る', (version) => {
+  it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7'])('apiVersion %s のプラグインも登録でき、ラベルの無いアイコンだけのボタン（.icon-button）を部品の中に置ける', (version) => {
     expect(API_VERSION).toBe('1.8');
     expect(isCompatible(version)).toBe(true);
     registerPlugin(
