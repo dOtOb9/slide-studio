@@ -37,6 +37,9 @@
     "active": true,
     "publisher": "dOtOb9",
     "targets": ["nsis"],
+    "resources": {
+      "THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

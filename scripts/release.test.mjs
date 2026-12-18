@@ -1,6 +1,8 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bundledInstallerName, installerHookProblem, latestJson, problemsBeforeBuild, releaseAssetName, signatureProblem } from './release.mjs';
+import { bundledInstallerName, installerHookProblem, latestJson, licenseListProblem, problemsBeforeBuild, releaseAssetName, signatureProblem } from './release.mjs';
+import { NOTICES_FILE, NOTICES_NAME_IN_INSTALL_FOLDER } from './third-party-licenses.mjs';
 
 function minisignKeyPair(keyId = Buffer.from('12345678')) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -131,5 +133,27 @@ it('latest.json は、そのタグの Release に付けるインストーラー�
         url: 'https://github.com/dOtOb9/slide-studio/releases/download/v1.2.3/slide-studio_1.2.3_x64-setup.exe',
       },
     },
+  });
+});
+
+describe('インストーラーの台本の確かめ（第三者のライセンスの一覧をインストール先に置く）', () => {
+  const COPY_IN_TAURI_TEMPLATE = '  ; Copy resources\n    CreateDirectory "$INSTDIR\\"\n    File /a "/oname=THIRD-PARTY-LICENSES.txt" "D:\\a\\slide-studio\\slide-studio\\src-tauri\\THIRD-PARTY-LICENSES.txt"\n';
+
+  it('src-tauri の一覧を、インストール先の直下に同じ名前で置く台本は通る', () => {
+    expect(licenseListProblem(COPY_IN_TAURI_TEMPLATE)).toBeNull();
+  });
+
+  it('一覧を置かない台本・別の場所のファイルを置く台本は断る', () => {
+    expect(licenseListProblem('  ; Copy resources\n')).toContain('THIRD-PARTY-LICENSES.txt');
+    expect(licenseListProblem(COPY_IN_TAURI_TEMPLATE.replace('src-tauri\\THIRD', 'dist\\THIRD'))).not.toBeNull();
+    expect(licenseListProblem(COPY_IN_TAURI_TEMPLATE.replace('/oname=THIRD', '/oname=docs\\THIRD'))).not.toBeNull();
+  });
+});
+
+describe('第三者のライセンスの一覧をインストーラーに入れる設定', () => {
+  it('tauri.conf.json の resources で、一覧をインストール先のフォルダの直下に置く', () => {
+    const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+    const fileInsideSrcTauri = NOTICES_FILE.replace(/^src-tauri\//, '');
+    expect(config.bundle.resources).toEqual({ [fileInsideSrcTauri]: NOTICES_NAME_IN_INSTALL_FOLDER });
   });
 });

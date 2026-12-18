@@ -76,6 +76,13 @@ export function installerHookProblem(installerScript) {
   return `インストーラーの台本で、hook が強制終了より前に走らない（開いているアプリを黙って終わらせるおそれ）: ${order.join(' → ')}`;
 }
 
+const COPIES_LICENSE_LIST_FROM_SRC_TAURI_INTO_INSTALL_FOLDER = /^\s*File \/a "\/oname=THIRD-PARTY-LICENSES\.txt" ".*[\\/]src-tauri[\\/]THIRD-PARTY-LICENSES\.txt"\s*$/m;
+
+export function licenseListProblem(installerScript) {
+  if (COPIES_LICENSE_LIST_FROM_SRC_TAURI_INTO_INSTALL_FOLDER.test(installerScript)) return null;
+  return 'インストーラーの台本が、第三者のライセンスの一覧（src-tauri/THIRD-PARTY-LICENSES.txt）をインストール先に置いていない';
+}
+
 export const bundledInstallerName = (productName, version) => `${productName}_${version}_x64-setup.exe`;
 export const releaseAssetName = (version) => `slide-studio_${version}_x64-setup.exe`;
 
@@ -118,6 +125,7 @@ function writeReleaseAssets(pubkey = readPubkey()) {
   const problems = [
     signatureProblem({ file: readFileSync(installer), signature, pubkey, version }),
     installerHookProblem(readFileSync(GENERATED_INSTALLER_SCRIPT, 'utf8')),
+    licenseListProblem(readFileSync(GENERATED_INSTALLER_SCRIPT, 'utf8')),
   ].filter((problem) => problem !== null);
   if (problems.length > 0) failWith(problems);
   const asset = `${RELEASE_ASSETS_FOLDER}/${releaseAssetName(version)}`;

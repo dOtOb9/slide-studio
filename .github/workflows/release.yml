@@ -42,6 +42,8 @@ jobs:
           SIGNING_PASSWORD_IS_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
       - run: npm ci
       - run: npm run check
+      - name: 第三者のライセンスの一覧（src-tauri/THIRD-PARTY-LICENSES.txt）が、今の依存から作ったものと同じか確かめる
+        run: node scripts/third-party-licenses.mjs check
       - name: アプリをビルドする（秘密を渡さない）
         run: npm run tauri -- build --ci --no-bundle -- --locked
       - name: インストーラーを作って署名する
@@ -49,7 +51,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: 署名と、開いているアプリを黙って終わらせないことを確かめ、latest.json と、空白の無い名前の添付ファイルを作る
+      - name: 署名と、開いているアプリを黙って終わらせないこと、ライセンスの一覧をインストール先に置くことを確かめ、latest.json と、空白の無い名前の添付ファイルを作る
         run: node scripts/release.mjs latest-json
       - name: Release の下書きを作る
         working-directory: src-tauri/target/release/release-assets
