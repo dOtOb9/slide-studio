@@ -21,6 +21,11 @@ const viewFiles = import.meta.glob<string>(['./components/**/*.tsx', './plugins/
 
 const THE_ONLY_PLACE_THAT_WRITES_AN_ICON_BUTTON_TAG = './plugin-api/IconButton.tsx';
 
+const BUTTONS_WHOSE_LOOK_IS_THE_CHOICE: Record<string, string> = {
+  'format-swatch': '色のパレットの色の見本（色そのものを選ぶ）',
+  'table-picker-cell': '表のピッカーのます目（行と列の数を選ぶ）',
+};
+
 interface Rule {
   file: string;
   selectors: string[];
@@ -157,7 +162,7 @@ describe('UI の方針', () => {
     expect(bad).toEqual([]);
   });
 
-  it('ツールバーに出るアイコンのボタン（同梱のプラグイン・見本の外部プラグイン・開閉で出るボタンとパネルの中も）は、どれも目に見える短いラベルを持ち、aria-label でラベルと違う名前を付けない', async () => {
+  it('ツールバーとパネルの中のボタン（同梱のプラグイン・見本の外部プラグイン・開閉で出るボタンも）は、どれも目に見える文字を持ち、aria-label でその文字と違う名前を付けない。例外は BUTTONS_WHOSE_LOOK_IS_THE_CHOICE だけで、それには aria-label を求める', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     registerBuiltinPlugins();
     const untypedJsPathAsStringSoTsSkipsIt: string = '../examples/sticky-note/plugin.js';
@@ -171,13 +176,24 @@ describe('UI の方針', () => {
     const root = createRoot(container);
     await act(async () => root.render(createElement(Toolbar)));
 
-    const seen = new Map<Element, string>();
-    const collect = () => {
-      for (const el of container.querySelectorAll('.icon-button')) {
-        const label = el.querySelector(':scope > .icon-button-label')?.textContent ?? '';
-        const ariaLabel = el.getAttribute('aria-label');
-        seen.set(el, ariaLabel !== null && ariaLabel !== label ? `aria-label「${ariaLabel}」がラベル「${label}」と違う` : label);
+    const problems = new Map<Element, string | null>();
+    const visibleLabels = new Set<string>();
+    const exceptionsSeen = new Set<string>();
+    const check = (el: Element): string | null => {
+      const what = el.getAttribute('title') ?? el.outerHTML.slice(0, 80);
+      const exception = Object.keys(BUTTONS_WHOSE_LOOK_IS_THE_CHOICE).find((name) => el.classList.contains(name));
+      if (exception) {
+        exceptionsSeen.add(exception);
+        return el.getAttribute('aria-label')?.trim() ? null : `${what}: 見た目で選ぶボタンなのに aria-label が無い`;
       }
+      const text = (el.matches('button') ? el.textContent : el.querySelector(':scope > .icon-button-label')?.textContent ?? '')?.trim() ?? '';
+      if (text === '') return `${what}: 目に見える文字が無い`;
+      visibleLabels.add(text);
+      const ariaLabel = el.getAttribute('aria-label');
+      return ariaLabel !== null && ariaLabel !== text ? `${what}: aria-label「${ariaLabel}」が目に見える文字「${text}」と違う` : null;
+    };
+    const collect = () => {
+      for (const el of container.querySelectorAll('button, .icon-button')) problems.set(el, check(el));
     };
     collect();
     const opened = new Set<Element>();
@@ -188,14 +204,11 @@ describe('UI の方針', () => {
       toggle = [...container.querySelectorAll('button[aria-expanded="false"]')].find((b) => !opened.has(b)) ?? null;
     }
 
-    const nameOf = (el: Element) => el.getAttribute('title') ?? el.outerHTML.slice(0, 80);
-    const withoutLabel = [...seen].filter(([, label]) => label.trim() === '').map(([el]) => nameOf(el));
-    const nameDiffersFromLabel = [...seen].filter(([, label]) => label.startsWith('aria-label')).map(([, why]) => why);
-    expect(withoutLabel).toEqual([]);
-    expect(nameDiffersFromLabel).toEqual([]);
+    expect([...problems.values()].filter(Boolean)).toEqual([]);
+    expect([...exceptionsSeen].sort()).toEqual(Object.keys(BUTTONS_WHOSE_LOOK_IS_THE_CHOICE).sort());
     expect(opened.size).toBeGreaterThanOrEqual(6);
-    expect(seen.size).toBeGreaterThan(40);
-    expect([...seen.values()]).toEqual(expect.arrayContaining(['開く', '新スライド', '付箋', 'アプリ更新', 'ファイルから', 'なし', '次へ', '取り除く', '文字サイズ']));
+    expect(problems.size).toBeGreaterThan(100);
+    expect([...visibleLabels]).toEqual(expect.arrayContaining(['開く', '新スライド', '付箋', 'アプリ更新', 'ファイルから', 'なし', '次へ', '取り除く', '文字サイズ']));
     act(() => root.unmount());
     vi.unstubAllGlobals();
   });
