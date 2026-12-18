@@ -114,7 +114,7 @@ describe('起動時に platform を1回だけ選ぶ', () => {
 describe('タイトルに出す版（版を書く場所は package.json だけ）', () => {
   it('デスクトップ版は package.json の version を出す', async () => {
     startTauriMock();
-    expect((await loadPlatformFresh()).appVersionShownInTitle).toBe(packageJson.version);
+    expect((await loadPlatformFresh()).appNameInTitle).toBe(`Slide Studio ${packageJson.version}`);
   });
 
   it('Tauri もアプリの版を package.json から読む（タイトルの版とインストールした版が同じ出どころ）', () => {
@@ -123,7 +123,7 @@ describe('タイトルに出す版（版を書く場所は package.json だけ�
   });
 
   it('ブラウザ版は版を出さない（タブのタイトルは今までどおり）', async () => {
-    expect((await loadPlatformFresh()).appVersionShownInTitle).toBeNull();
+    expect((await loadPlatformFresh()).appNameInTitle).toBe('Slide Studio');
   });
 });
 

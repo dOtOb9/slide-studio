@@ -148,7 +148,8 @@ src/
     plugins.ts           外部プラグインの読み込み（ファイル・URL から import()）
   platform/       ← ブラウザ版とデスクトップ版（Tauri）で違うところだけ（起動時に1回選ぶ）
     index.ts             isTauri() で browser / desktop のどちらかを選んで platform として渡す。デスクトップ版には package.json の版を渡す
-    types.ts             Platform の形（files・ask・tell・タイトルとそこに出す版・閉じる前の確認）
+    types.ts             Platform の形（files・ask・tell・タイトルとそこに出すアプリの名前・閉じる前の確認）
+    appName.ts           アプリの名前（タイトルとダイアログに出す）。デスクトップ版はタイトルで後ろに版を付ける
     browser.ts           document.title と beforeunload・window.confirm と alert・io/file.browser.ts（今までどおり）
     desktop.ts           ウィンドウのタイトルと、閉じる前の確認（@tauri-apps/api）。確かめる・知らせるは dialog の画面
     desktopFiles.ts      デスクトップ版の FileAccess（開く・保存はネイティブの画面、読み書きは fs。開いたファイルの隣の images/）

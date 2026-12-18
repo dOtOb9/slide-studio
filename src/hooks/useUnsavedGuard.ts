@@ -9,7 +9,7 @@ export function useUnsavedGuard() {
   const dirty = useModel(isDirty);
 
   useEffect(() => {
-    platform.showWindowTitle(windowTitle(fileName, dirty, platform.appVersionShownInTitle));
+    platform.showWindowTitle(windowTitle(fileName, dirty, platform.appNameInTitle));
   }, [fileName, dirty]);
 
   useEffect(() => platform.guardCloseWhileUnsaved(() => isDirty(getModel())), []);
