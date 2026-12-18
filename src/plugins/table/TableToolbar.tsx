@@ -1,11 +1,12 @@
 import { Table } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { IconButton } from '../../plugin-api/IconButton';
 import type { PluginViewProps } from '../../plugin-api/react';
 import { useLeftShiftToStayInsideWindow } from './insideWindow';
 import { MAX_COLS, MAX_ROWS, type TableMsg } from './update';
 import './style.css';
 
-const LABEL = '表を挿入（行と列の数を選ぶ）';
+const TITLE = '表を挿入（行と列の数を選ぶ）';
 
 type Size = { rows: number; cols: number };
 
@@ -61,19 +62,18 @@ export function TableToolbar({ model, dispatch }: PluginViewProps) {
 
   return (
     <span className="table-picker" ref={rootRef}>
-      <button
-        className="icon-button"
+      <IconButton
+        label="表"
+        title={TITLE}
         disabled={!hasSlide}
         aria-expanded={open}
         onClick={() => {
           setPointed(SMALLEST);
           setOpen(!open);
         }}
-        title={LABEL}
-        aria-label={LABEL}
       >
         <Table />
-      </button>
+      </IconButton>
       {open && (
         <div
           ref={panelRef}

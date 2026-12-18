@@ -60,14 +60,14 @@ describe('表のピッカーを窓の内側に置く（main の合流の確認 #
 
   it('ボタンが窓の右端に近いと、ピッカーの右端が窓の内側に来るように左へずらして開く', () => {
     act(() => root.render(createElement(TableToolbar, { model: initModel(parseDeck(sample), 't.html'), dispatch: () => {} })));
-    act(() => container.querySelector<HTMLButtonElement>('button[aria-label^="表を挿入"]')!.click());
+    act(() => container.querySelector<HTMLButtonElement>('button[title^="表を挿入"]')!.click());
     const expectedShift = BUTTON_LEFT + PICKER_WIDTH - (WINDOW_WIDTH - WINDOW_EDGE_GAP_PX);
     expect(picker().style.left).toBe(`${-expectedShift}px`);
   });
 
   it('窓の幅が変わったら置き直す', () => {
     act(() => root.render(createElement(TableToolbar, { model: initModel(parseDeck(sample), 't.html'), dispatch: () => {} })));
-    act(() => container.querySelector<HTMLButtonElement>('button[aria-label^="表を挿入"]')!.click());
+    act(() => container.querySelector<HTMLButtonElement>('button[title^="表を挿入"]')!.click());
     act(() => {
       vi.stubGlobal('innerWidth', 2000);
       window.dispatchEvent(new Event('resize'));

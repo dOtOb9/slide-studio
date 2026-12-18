@@ -3,9 +3,16 @@ import type { SearchStatus } from './update';
 export const TEXT_INPUT_TYPE_THAT_TURNS_APP_SHORTCUTS_OFF = 'text';
 
 export const LABELS = {
-  toggle: '検索と置換',
+  toggle: '検索',
   query: '検索する文字',
   replacement: '置き換える文字',
+  next: '次へ',
+  replace: '置換',
+  replaceAll: 'すべて置換',
+} as const;
+
+export const TITLES = {
+  toggle: '検索と置換',
   next: '次を探す',
   replace: '置換',
   replaceAll: 'すべて置換',

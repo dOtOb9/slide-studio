@@ -10,7 +10,7 @@ import { TEXT_INPUT_TYPE_WHERE_SHORTCUTS_ARE_OFF } from '../../hooks/useKeyboard
 import { parseDeck } from '../../model/parse';
 import sample from '../../samples/sample-deck.html?raw';
 import { registerPlugin } from '../host';
-import { LABELS, TEXT_INPUT_TYPE_THAT_TURNS_APP_SHORTCUTS_OFF } from './panel';
+import { LABELS, TEXT_INPUT_TYPE_THAT_TURNS_APP_SHORTCUTS_OFF, TITLES } from './panel';
 import { SearchToolbar } from './SearchToolbar';
 import { searchStatusOf } from './update';
 
@@ -40,7 +40,8 @@ afterEach(() => {
 const sampleModel = () => initModel(parseDeck(sample), 't.html');
 const render = (model: Model, dispatch: (msg: Msg) => void) =>
   act(async () => root.render(<SearchToolbar model={model} dispatch={dispatch} />));
-const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const button = (label: string) =>
+  [...container.querySelectorAll('button')].find((b) => b.querySelector('.icon-button-label')?.textContent === label)!;
 const input = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
 const status = () => container.querySelector('[role="status"]')?.textContent;
 
@@ -59,16 +60,16 @@ const press = (target: Element, key: string) =>
   });
 
 describe('SearchToolbar（検索と置換の部品）', () => {
-  it('はじめは開閉のボタンだけで、開くと入力欄2つとアイコンのボタン3つが出て、検索する文字の欄に入る', async () => {
+  it('はじめは開閉のボタンだけで、開くと入力欄2つとラベル付きのボタン3つが出て、検索する文字の欄に入る', async () => {
     await render(sampleModel(), () => {});
     expect(container.querySelectorAll('input')).toHaveLength(0);
     expect(button(LABELS.toggle).getAttribute('aria-expanded')).toBe('false');
     await act(async () => button(LABELS.toggle).click());
     expect(button(LABELS.toggle).getAttribute('aria-expanded')).toBe('true');
-    for (const label of [LABELS.next, LABELS.replace, LABELS.replaceAll]) {
-      expect(button(label).title).toBe(label);
-      expect(button(label).querySelector('svg')).not.toBeNull();
-      expect(button(label).textContent).toBe('');
+    for (const key of ['next', 'replace', 'replaceAll'] as const) {
+      expect(button(LABELS[key]).title).toBe(TITLES[key]);
+      expect(button(LABELS[key]).querySelector('svg')).not.toBeNull();
+      expect(button(LABELS[key]).textContent).toBe(LABELS[key]);
     }
     expect(document.activeElement).toBe(input(LABELS.query));
   });

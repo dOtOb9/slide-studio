@@ -38,7 +38,7 @@ function render(model: Model) {
 }
 
 function openFillPalette() {
-  const button = container.querySelector<HTMLButtonElement>('button[aria-label="塗り"]')!;
+  const button = container.querySelector<HTMLButtonElement>('button[title="塗り"]')!;
   button.focus();
   act(() => button.click());
   return button;

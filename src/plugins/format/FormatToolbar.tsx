@@ -1,5 +1,6 @@
 import { ALargeSmall, Ban, Baseline, Bold, Italic, PaintBucket, TextAlignCenter, TextAlignEnd, TextAlignStart, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { IconButton } from '../../plugin-api/IconButton';
 import type { PluginViewProps } from '../../plugin-api/react';
 import { useLeftShiftToStayInsideWindow } from './insideWindow';
 import { currentFormat, formatTarget, type ColorTarget, type CurrentFormat, type FormatMsg, type TextAlign } from './update';
@@ -20,15 +21,15 @@ const PRESET_COLORS: { color: string; name: string }[] = [
   { color: '#7048e8', name: '紫' },
 ];
 
-const ALIGN_BUTTONS: { align: TextAlign; Icon: LucideIcon; label: string }[] = [
-  { align: 'left', Icon: TextAlignStart, label: '左揃え' },
-  { align: 'center', Icon: TextAlignCenter, label: '中央揃え' },
-  { align: 'right', Icon: TextAlignEnd, label: '右揃え' },
+const ALIGN_BUTTONS: { align: TextAlign; Icon: LucideIcon; label: string; title: string }[] = [
+  { align: 'left', Icon: TextAlignStart, label: '左揃え', title: '文字を左揃え' },
+  { align: 'center', Icon: TextAlignCenter, label: '中央揃え', title: '文字を中央揃え' },
+  { align: 'right', Icon: TextAlignEnd, label: '右揃え', title: '文字を右揃え' },
 ];
 
-const COLOR_BUTTONS: { target: ColorTarget; Icon: LucideIcon; label: string; read: (f: CurrentFormat) => string | null }[] = [
-  { target: 'text', Icon: Baseline, label: '文字の色', read: (f) => f.color },
-  { target: 'fill', Icon: PaintBucket, label: '塗り', read: (f) => f.fill },
+const COLOR_BUTTONS: { target: ColorTarget; Icon: LucideIcon; label: string; title: string; read: (f: CurrentFormat) => string | null }[] = [
+  { target: 'text', Icon: Baseline, label: '文字色', title: '文字の色', read: (f) => f.color },
+  { target: 'fill', Icon: PaintBucket, label: '塗り', title: '塗り', read: (f) => f.fill },
 ];
 
 const NOTHING_SELECTED: CurrentFormat = { fontSize: null, fontSizeNotInPx: null, bold: false, italic: false, align: null, color: null, fill: null };
@@ -79,6 +80,7 @@ function ColorPicker({
   target,
   Icon,
   label,
+  title,
   current,
   disabled,
   send,
@@ -86,6 +88,7 @@ function ColorPicker({
   target: ColorTarget;
   Icon: LucideIcon;
   label: string;
+  title: string;
   current: string | null;
   disabled: boolean;
   send: (msg: FormatMsg) => void;
@@ -102,23 +105,23 @@ function ColorPicker({
     send({ type: 'format/ColorSet', target, color });
     setOpen(false);
   };
-  const noneLabel = `${label}を指定しない`;
+  const noneTitle = `${title}を指定しない`;
 
   return (
     <span className="format-color" ref={rootRef}>
-      <button
-        className="icon-button format-color-button"
+      <IconButton
+        label={label}
+        title={title}
+        extraClassName="format-color-button"
         disabled={disabled}
         aria-expanded={shown}
         onClick={() => setOpen(!open)}
-        title={label}
-        aria-label={label}
       >
         <Icon />
         <span className="format-color-bar" style={{ background: current ?? 'transparent' }} />
-      </button>
+      </IconButton>
       {shown && (
-        <span ref={paletteRef} className="format-palette" style={{ left: -shiftLeft }} role="group" aria-label={label}>
+        <span ref={paletteRef} className="format-palette" style={{ left: -shiftLeft }} role="group" aria-label={title}>
           {PRESET_COLORS.map(({ color, name }) => (
             <button
               key={color}
@@ -126,19 +129,13 @@ function ColorPicker({
               style={{ background: color }}
               aria-pressed={current === color}
               onClick={() => choose(color)}
-              title={`${label}: ${name}`}
-              aria-label={`${label}: ${name}`}
+              title={`${title}: ${name}`}
+              aria-label={`${title}: ${name}`}
             />
           ))}
-          <button
-            className="icon-button"
-            aria-pressed={current === null}
-            onClick={() => choose(null)}
-            title={noneLabel}
-            aria-label={noneLabel}
-          >
+          <IconButton label="なし" title={noneTitle} aria-pressed={current === null} onClick={() => choose(null)}>
             <Ban />
-          </button>
+          </IconButton>
         </span>
       )}
     </span>
@@ -150,17 +147,21 @@ export function FormatToolbar({ model, dispatch }: PluginViewProps) {
   const target = formatTarget(model);
   const disabled = target === null;
   const f = target ? currentFormat(target.style) : NOTHING_SELECTED;
-  const sizeLabel = '文字の大きさ（px）';
+  const sizeLabel = '文字サイズ';
+  const sizeTitle = '文字の大きさ（px）';
 
   return (
     <>
-      <span className="icon-button select-button format-size" title={sizeLabel} aria-disabled={disabled}>
-        <ALargeSmall />
-        <span className="format-size-value">{f.fontSize ?? f.fontSizeNotInPx ?? ''}</span>
+      <span className="icon-button select-button format-size" title={sizeTitle} aria-disabled={disabled}>
+        <span className="format-size-icon-and-value">
+          <ALargeSmall />
+          <span className="format-size-value">{f.fontSize ?? f.fontSizeNotInPx ?? ''}</span>
+        </span>
+        <span className="icon-button-label">{sizeLabel}</span>
         <select
           value={selectedSizeOption(f)}
           disabled={disabled}
-          aria-label={sizeLabel}
+          aria-label={`${sizeLabel}（px）`}
           onChange={(e) => send({ type: 'format/FontSizeSet', px: e.target.value === FONT_SIZE_NOT_WRITTEN ? null : Number(e.target.value) })}
         >
           <option value={FONT_SIZE_NOT_WRITTEN}>指定しない</option>
@@ -176,45 +177,41 @@ export function FormatToolbar({ model, dispatch }: PluginViewProps) {
           ))}
         </select>
       </span>
-      <button
-        className="icon-button"
+      <IconButton
+        label="太字"
         disabled={disabled}
         aria-pressed={f.bold}
         onClick={() => send({ type: 'format/Toggled', style: 'bold' })}
-        title="太字"
-        aria-label="太字"
       >
         <Bold />
-      </button>
-      <button
-        className="icon-button"
+      </IconButton>
+      <IconButton
+        label="斜体"
         disabled={disabled}
         aria-pressed={f.italic}
         onClick={() => send({ type: 'format/Toggled', style: 'italic' })}
-        title="斜体"
-        aria-label="斜体"
       >
         <Italic />
-      </button>
-      {ALIGN_BUTTONS.map(({ align, Icon, label }) => (
-        <button
+      </IconButton>
+      {ALIGN_BUTTONS.map(({ align, Icon, label, title }) => (
+        <IconButton
           key={align}
-          className="icon-button"
+          label={label}
+          title={title}
           disabled={disabled}
           aria-pressed={f.align === align}
           onClick={() => send({ type: 'format/AlignSet', align })}
-          title={label}
-          aria-label={label}
         >
           <Icon />
-        </button>
+        </IconButton>
       ))}
-      {COLOR_BUTTONS.map(({ target: colorTarget, Icon, label, read }) => (
+      {COLOR_BUTTONS.map(({ target: colorTarget, Icon, label, title, read }) => (
         <ColorPicker
           key={colorTarget}
           target={colorTarget}
           Icon={Icon}
           label={label}
+          title={title}
           current={read(f)}
           disabled={disabled}
           send={send}

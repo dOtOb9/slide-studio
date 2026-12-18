@@ -1,7 +1,8 @@
 import { ArrowDown, Replace, ReplaceAll, Search, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { IconButton } from '../../plugin-api/IconButton';
 import type { PluginViewProps } from '../../plugin-api/react';
-import { LABELS, statusText, TEXT_INPUT_TYPE_THAT_TURNS_APP_SHORTCUTS_OFF } from './panel';
+import { LABELS, statusText, TEXT_INPUT_TYPE_THAT_TURNS_APP_SHORTCUTS_OFF, TITLES } from './panel';
 import { searchStatusOf, type SearchMsg } from './update';
 import './style.css';
 
@@ -44,24 +45,17 @@ export function SearchToolbar({ model, dispatch }: PluginViewProps) {
     action();
   };
 
-  const iconButton = (label: string, Icon: LucideIcon, onClick: () => void) => (
-    <button className="icon-button" disabled={nothingToSearch} onClick={onClick} title={label} aria-label={label}>
+  const iconButton = (label: string, title: string, Icon: LucideIcon, onClick: () => void) => (
+    <IconButton label={label} title={title} disabled={nothingToSearch} onClick={onClick}>
       <Icon />
-    </button>
+    </IconButton>
   );
 
   return (
     <span className="search">
-      <button
-        ref={toggleRef}
-        className="icon-button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        title={LABELS.toggle}
-        aria-label={LABELS.toggle}
-      >
+      <IconButton ref={toggleRef} label={LABELS.toggle} title={TITLES.toggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Search />
-      </button>
+      </IconButton>
       {open && (
         <div className="search-panel" role="search" onKeyDown={onPanelKeyDown}>
           <div className="search-row">
@@ -75,7 +69,7 @@ export function SearchToolbar({ model, dispatch }: PluginViewProps) {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onEnter(findNext)}
             />
-            {iconButton(LABELS.next, ArrowDown, findNext)}
+            {iconButton(LABELS.next, TITLES.next, ArrowDown, findNext)}
             <span className="search-status" role="status">
               {status && statusText(query, status)}
             </span>
@@ -90,8 +84,8 @@ export function SearchToolbar({ model, dispatch }: PluginViewProps) {
               onChange={(e) => setReplacement(e.target.value)}
               onKeyDown={onEnter(replaceOne)}
             />
-            {iconButton(LABELS.replace, Replace, replaceOne)}
-            {iconButton(LABELS.replaceAll, ReplaceAll, replaceAll)}
+            {iconButton(LABELS.replace, TITLES.replace, Replace, replaceOne)}
+            {iconButton(LABELS.replaceAll, TITLES.replaceAll, ReplaceAll, replaceAll)}
           </div>
         </div>
       )}
