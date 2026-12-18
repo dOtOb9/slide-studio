@@ -2,11 +2,11 @@ import { Download, RefreshCw } from 'lucide-react';
 import type { AppUpdate } from '../app/model';
 import { useModel } from '../app/store';
 import { updateApp } from '../io/appUpdate';
-import { IconButton } from './IconButton';
+import { IconButton } from '../plugin-api/IconButton';
 
 type ShownUpdate = Exclude<AppUpdate, { phase: 'none' }>;
 
-function labelOf(update: ShownUpdate): string {
+function tooltipOf(update: ShownUpdate): string {
   switch (update.phase) {
     case 'available':
     case 'asking':
@@ -34,7 +34,7 @@ export function AppUpdateButton() {
 
   return (
     <div className="app-update">
-      <IconButton label={labelOf(update)} disabled={!canPress} onClick={() => void updateApp()}>
+      <IconButton label="更新" title={tooltipOf(update)} disabled={!canPress} onClick={() => void updateApp()}>
         {update.phase === 'ready' || update.phase === 'installing' ? <RefreshCw /> : <Download />}
       </IconButton>
       {progress && (

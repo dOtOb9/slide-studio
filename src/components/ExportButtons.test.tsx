@@ -38,11 +38,11 @@ const render = () => act(async () => root.render(<ExportButtons />));
 const buttons = () => [...container.querySelectorAll('button')];
 
 describe('ExportButtons（ツールバーの書き出しのボタン）', () => {
-  it('書き出しの形式ごとにアイコンのボタンを出し、説明はツールチップに書く。icon が無ければ既定のアイコン', async () => {
+  it('書き出しの形式ごとに、形式の名前をラベルにしたアイコンのボタンを出し、説明はツールチップに書く。icon が無ければ既定のアイコン', async () => {
     registerPlugin({ name: 'exp', apiVersion: '1.5', exporters: [countExporter, { ...countExporter, id: 'plain', title: '素の', icon: undefined }] }, 'external');
     await render();
-    expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual(['書き出し: 枚数 (.txt)', '書き出し: 素の (.txt)']);
-    expect(buttons()[0].title).toBe('書き出し: 枚数 (.txt)');
+    expect(buttons().map((b) => b.title)).toEqual(['書き出し: 枚数 (.txt)', '書き出し: 素の (.txt)']);
+    expect(buttons().map((b) => b.textContent)).toEqual(['枚数', '素の']);
     expect(buttons()[0].querySelector('svg[data-test-icon]')).not.toBeNull();
     expect(buttons()[1].querySelector('svg')).not.toBeNull();
   });

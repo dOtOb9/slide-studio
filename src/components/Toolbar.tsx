@@ -3,9 +3,9 @@ import { isDirty, needsFolderAccess } from '../app/model';
 import { useDispatch, useModel } from '../app/store';
 import { usePlugins } from '../hooks/usePlugins';
 import { grantFolderAccess, openDeck, saveDeck } from '../io/commands';
+import { IconButton } from '../plugin-api/IconButton';
 import { AppUpdateButton } from './AppUpdateButton';
 import { ExportButtons } from './ExportButtons';
-import { IconButton } from './IconButton';
 import { PluginManager } from './PluginManager';
 import { PluginSlot } from './PluginSlot';
 
@@ -24,18 +24,19 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <div className="group">
-        <IconButton label="開く (Ctrl+O)" onClick={() => void openDeck()}>
+        <IconButton label="開く" title="開く (Ctrl+O)" onClick={() => void openDeck()}>
           <FolderOpen />
         </IconButton>
-        <IconButton label="上書き保存 (Ctrl+S)" onClick={() => void saveDeck()}>
+        <IconButton label="保存" title="上書き保存 (Ctrl+S)" onClick={() => void saveDeck()}>
           <Save />
         </IconButton>
-        <IconButton label="名前を付けて保存 (Ctrl+Shift+S)" onClick={() => void saveDeck(true)}>
+        <IconButton label="別名で保存" title="名前を付けて保存 (Ctrl+Shift+S)" onClick={() => void saveDeck(true)}>
           <SaveAll />
         </IconButton>
         {showFolderAccessButton && (
           <IconButton
-            label="フォルダへのアクセスを許可（images/ の画像を表示する）"
+            label="画像を表示"
+            title="フォルダへのアクセスを許可（images/ の画像を表示する）"
             onClick={() => void grantFolderAccess()}
           >
             <FolderKey />
@@ -46,10 +47,10 @@ export function Toolbar() {
       <ExportButtons />
 
       <div className="group">
-        <IconButton label="元に戻す (Ctrl+Z)" disabled={!canUndo} onClick={() => dispatch({ type: 'Undo' })}>
+        <IconButton label="元に戻す" title="元に戻す (Ctrl+Z)" disabled={!canUndo} onClick={() => dispatch({ type: 'Undo' })}>
           <Undo2 />
         </IconButton>
-        <IconButton label="やり直し (Ctrl+Y)" disabled={!canRedo} onClick={() => dispatch({ type: 'Redo' })}>
+        <IconButton label="やり直し" title="やり直し (Ctrl+Y)" disabled={!canRedo} onClick={() => dispatch({ type: 'Redo' })}>
           <Redo2 />
         </IconButton>
       </div>
@@ -57,9 +58,10 @@ export function Toolbar() {
       <div className="group">
         <span className="icon-button select-button" title="新しいスライド (Ctrl+M)">
           <Plus />
+          <span className="icon-button-label">新スライド</span>
           <select
             value=""
-            aria-label="新しいスライド（レイアウトを選ぶ）"
+            aria-label="新スライド（レイアウトを選ぶ）"
             onChange={(e) => e.target.value && dispatch({ type: 'SlideAdded', after: current, layout: e.target.value })}
           >
             <option value="" disabled>
@@ -73,14 +75,16 @@ export function Toolbar() {
           </select>
         </span>
         <IconButton
-          label="スライドの複製 (Ctrl+D)"
+          label="複製"
+          title="スライドの複製 (Ctrl+D)"
           disabled={!hasSlide}
           onClick={() => dispatch({ type: 'SlideDuplicated', index: current })}
         >
           <Copy />
         </IconButton>
         <IconButton
-          label="スライドの削除"
+          label="削除"
+          title="スライドの削除"
           disabled={!hasSlide}
           onClick={() => dispatch({ type: 'SlideDeleted', index: current })}
         >

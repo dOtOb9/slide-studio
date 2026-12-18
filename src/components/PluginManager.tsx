@@ -4,8 +4,8 @@ import { TEXT_INPUT_TYPE_WHERE_SHORTCUTS_ARE_OFF } from '../hooks/useKeyboard';
 import { usePlugins } from '../hooks/usePlugins';
 import { loadPluginFromFile, loadPluginFromUrl } from '../io/plugins';
 import { API_VERSION } from '../plugin-api';
+import { IconButton } from '../plugin-api/IconButton';
 import { setPluginEnabled, unregisterPlugin } from '../plugins/host';
-import { IconButton } from './IconButton';
 
 function stayOnPageInsteadOfReloading(e: FormEvent) {
   e.preventDefault();
@@ -18,7 +18,7 @@ export function PluginManager() {
 
   return (
     <div className="plugin-manager">
-      <IconButton label="プラグイン" expanded={open} onClick={() => setOpen(!open)}>
+      <IconButton label="プラグイン" title="プラグインの一覧" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Puzzle />
       </IconButton>
       {open && (
@@ -26,7 +26,7 @@ export function PluginManager() {
           <div className="plugin-panel-head">
             <strong>プラグイン</strong>
             <span className="plugin-muted">API {API_VERSION}</span>
-            <IconButton label="閉じる" onClick={() => setOpen(false)}>
+            <IconButton label="閉じる" title="プラグインの一覧を閉じる" onClick={() => setOpen(false)}>
               <X />
             </IconButton>
           </div>
@@ -50,7 +50,7 @@ export function PluginManager() {
                   </span>
                 </label>
                 {source === 'external' && (
-                  <IconButton label={`${plugin.title ?? plugin.name} を取り除く`} onClick={() => unregisterPlugin(plugin.name)}>
+                  <IconButton label="取り除く" title={`${plugin.title ?? plugin.name} を取り除く`} onClick={() => unregisterPlugin(plugin.name)}>
                     <Trash2 />
                   </IconButton>
                 )}
@@ -59,7 +59,7 @@ export function PluginManager() {
           </ul>
 
           <div className="plugin-load">
-            <IconButton label="ファイルから読み込む" onClick={() => void loadPluginFromFile()}>
+            <IconButton label="ファイル" title="ファイルから読み込む" onClick={() => void loadPluginFromFile()}>
               <FileUp />
             </IconButton>
             <form
@@ -76,7 +76,7 @@ export function PluginManager() {
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
               />
-              <IconButton type="submit" label="URL から読み込む" disabled={!url.trim()}>
+              <IconButton type="submit" label="読み込む" title="URL から読み込む" disabled={!url.trim()}>
                 <ArrowRight />
               </IconButton>
             </form>

@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it, vi } from 'vitest';
+import { useStore } from './app/store';
+import { Toolbar } from './components/Toolbar';
+import { api } from './plugin-api';
+import { registerBuiltinPlugins } from './plugins/builtin';
+import { pluginFromModule, registerPlugin } from './plugins/host';
 
 const cssFiles = import.meta.glob<string>('./**/*.css', {
   query: '?raw',
@@ -6,11 +13,13 @@ const cssFiles = import.meta.glob<string>('./**/*.css', {
   eager: true,
 });
 
-const componentFiles = import.meta.glob<string>('./components/**/*.tsx', {
+const viewFiles = import.meta.glob<string>(['./components/**/*.tsx', './plugins/**/*.tsx', './plugin-api/**/*.tsx', '!./**/*.test.tsx'], {
   query: '?raw',
   import: 'default',
   eager: true,
 });
+
+const THE_ONLY_PLACE_THAT_WRITES_AN_ICON_BUTTON_TAG = './plugin-api/IconButton.tsx';
 
 interface Rule {
   file: string;
@@ -97,7 +106,9 @@ const BUTTON_TAG_WITH_ICON_BUTTON_CLASS = new RegExp(
 it('確かめる CSS が見つかっている（glob の書き間違いで素通りしないように。Vite の ?raw で読むので node:fs も Node の型も要らない）', () => {
   expect(Object.keys(cssFiles)).toContain('./index.css');
   expect(rules.length).toBeGreaterThan(20);
-  expect(Object.keys(componentFiles)).toContain('./components/IconButton.tsx');
+  expect(Object.keys(viewFiles)).toEqual(
+    expect.arrayContaining([THE_ONLY_PLACE_THAT_WRITES_AN_ICON_BUTTON_TAG, './components/Toolbar.tsx', './plugins/shapes/ShapesToolbar.tsx']),
+  );
 });
 
 it('セレクタは括弧の外の「,」だけで分ける', () => {
@@ -138,12 +149,55 @@ describe('UI の方針', () => {
     expect(bad).toEqual([]);
   });
 
-  it('アプリの部品（components/）のアイコンボタンは IconButton を使う（プラグインは components/ を import できないので対象外。Step 7b audit-1 #2）', () => {
-    const bad = Object.entries(componentFiles)
-      .filter(([file]) => !file.endsWith('/IconButton.tsx'))
+  it('アプリの部品と同梱のプラグインのアイコンボタンは、目に見えるラベルを必ず付ける plugin-api/IconButton を使い、<button className="icon-button"> を直に書かない（Step 7b audit-1 #2。ラベルの無いアイコンだけのボタンを作らないため）', () => {
+    const bad = Object.entries(viewFiles)
+      .filter(([file]) => file !== THE_ONLY_PLACE_THAT_WRITES_AN_ICON_BUTTON_TAG)
       .filter(([, src]) => BUTTON_TAG_WITH_ICON_BUTTON_CLASS.test(src))
       .map(([file]) => file);
     expect(bad).toEqual([]);
+  });
+
+  it('ツールバーに出るアイコンのボタン（同梱のプラグイン・見本の外部プラグイン・開閉で出るボタンとパネルの中も）は、どれも目に見える短いラベルを持ち、aria-label でラベルと違う名前を付けない', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    registerBuiltinPlugins();
+    const untypedJsPathAsStringSoTsSkipsIt: string = '../examples/sticky-note/plugin.js';
+    registerPlugin(pluginFromModule(await import(/* @vite-ignore */ untypedJsPathAsStringSoTsSkipsIt), api), 'external');
+    const { dispatch } = useStore.getState();
+    dispatch({ type: 'SlideSelected', index: 1 });
+    dispatch({ type: 'ElementSelected', id: useStore.getState().model.deck.slides[1].elements[0].id });
+    dispatch({ type: 'AppUpdateFound', version: '9.9.9' });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(Toolbar)));
+
+    const seen = new Map<Element, string>();
+    const collect = () => {
+      for (const el of container.querySelectorAll('.icon-button')) {
+        const label = el.querySelector(':scope > .icon-button-label')?.textContent ?? '';
+        const ariaLabel = el.getAttribute('aria-label');
+        seen.set(el, ariaLabel !== null && ariaLabel !== label ? `aria-label「${ariaLabel}」がラベル「${label}」と違う` : label);
+      }
+    };
+    collect();
+    const opened = new Set<Element>();
+    for (let toggle = container.querySelector('button[aria-expanded="false"]'); toggle; ) {
+      opened.add(toggle);
+      await act(async () => (toggle as HTMLButtonElement).click());
+      collect();
+      toggle = [...container.querySelectorAll('button[aria-expanded="false"]')].find((b) => !opened.has(b)) ?? null;
+    }
+
+    const nameOf = (el: Element) => el.getAttribute('title') ?? el.outerHTML.slice(0, 80);
+    const withoutLabel = [...seen].filter(([, label]) => label.trim() === '').map(([el]) => nameOf(el));
+    const nameDiffersFromLabel = [...seen].filter(([, label]) => label.startsWith('aria-label')).map(([, why]) => why);
+    expect(withoutLabel).toEqual([]);
+    expect(nameDiffersFromLabel).toEqual([]);
+    expect(opened.size).toBeGreaterThanOrEqual(6);
+    expect(seen.size).toBeGreaterThan(40);
+    expect([...seen.values()]).toEqual(expect.arrayContaining(['開く', '新スライド', '付箋', '更新', 'なし', '次へ', '取り除く', '文字サイズ']));
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   describe('浮かぶパネルの上下（main の合流の確認 #1。検索を開いたままだと表のピッカーのマスが押せなかった）', () => {
