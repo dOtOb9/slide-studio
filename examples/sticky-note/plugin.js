@@ -6,12 +6,12 @@ const LUCIDE_STICKY_NOTE_ICON_USING_CURRENT_COLOR =
   '<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/>' +
   '<path d="M15 3v5a1 1 0 0 0 1 1h5"/></svg>';
 
-const API_WITH_SHARED_ICON_BUTTON_CLASS = '1.1';
+const API_WITH_ICON_BUTTON_LABEL_CLASS = '1.8';
 
 export default function stickyNote(api) {
   return {
     name: NAME,
-    apiVersion: API_WITH_SHARED_ICON_BUTTON_CLASS,
+    apiVersion: API_WITH_ICON_BUTTON_LABEL_CLASS,
     title: '付箋',
     description: '色付きの付箋を貼る（外部プラグインの例）',
 
@@ -45,8 +45,11 @@ export default function stickyNote(api) {
         const button = document.createElement('button');
         button.className = 'icon-button';
         button.innerHTML = LUCIDE_STICKY_NOTE_ICON_USING_CURRENT_COLOR;
+        const label = document.createElement('span');
+        label.className = 'icon-button-label';
+        label.textContent = '付箋';
+        button.append(label);
         button.title = '付箋を貼る';
-        button.setAttribute('aria-label', '付箋を貼る');
         button.onclick = () => ctx.dispatch({ type: 'sticky-note/Inserted' });
 
         const disableWhenDeckHasNoSlides = () => {
