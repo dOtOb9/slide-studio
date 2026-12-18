@@ -116,7 +116,7 @@ src/
     msg.ts          Msg（起こりうる出来事）
     update.ts       update(model, msg) → model、元に戻す／やり直し
     store.ts        Model を保持して dispatch を受ける（Zustand）
-    windowTitle.ts  ウィンドウのタイトルの文字（● とファイル名と、デスクトップ版ならアプリの版）
+    windowTitle.ts  ウィンドウのタイトルの文字（● とファイル名とアプリの名前を並べる。版を付けるのは platform）
   model/          ← ファイル形式と Deck の操作（React に依存しない、テストあり）
     types.ts        データ構造
     parse.ts        HTML → Deck
