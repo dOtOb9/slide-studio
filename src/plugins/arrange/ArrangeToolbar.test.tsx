@@ -24,6 +24,7 @@ const ALIGN_LABELS = [
   'スライドの下にそろえる',
 ];
 const RESTACK_LABELS = ['最前面へ移動', '前面へ移動', '背面へ移動', '最背面へ移動'];
+const VISIBLE_LABELS = ['配置', '左端', '左右中央', '右端', '上端', '上下中央', '下端', '最前面', '前面へ', '背面へ', '最背面'];
 const SLIDE_WITH_FOUR_ELEMENTS = 2;
 
 let root: Root;
@@ -44,8 +45,8 @@ afterEach(() => {
 
 const render = (model: Model, dispatch: (msg: Msg) => void) =>
   act(async () => root.render(<ArrangeToolbar model={model} dispatch={dispatch} />));
-const labels = () => [...container.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const labels = () => [...container.querySelectorAll('button')].map((b) => b.title);
+const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[title="${label}"]`)!;
 
 function selectingElementAt(index: number): Model {
   const m0 = update(initModel(parseDeck(sample), 't.html'), { type: 'SlideSelected', index: SLIDE_WITH_FOUR_ELEMENTS });
@@ -53,15 +54,15 @@ function selectingElementAt(index: number): Model {
 }
 
 describe('ArrangeToolbar（配置のボタン）', () => {
-  it('開くと、そろえる6つの後に重なり順の4つが並び、どれもアイコンだけで title と aria-label が同じ', async () => {
+  it('開くと、そろえる6つの後に重なり順の4つが並び、どれもアイコンの下に短いラベルがあり、説明は title に書く', async () => {
     await render(selectingElementAt(2), () => {});
     expect(labels()).toEqual([OPEN]);
     await act(async () => button(OPEN).click());
     expect(labels()).toEqual([CLOSE, ...ALIGN_LABELS, ...RESTACK_LABELS]);
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual(VISIBLE_LABELS);
     for (const label of RESTACK_LABELS) {
-      expect(button(label).title).toBe(label);
       expect(button(label).className).toBe('icon-button');
-      expect(button(label).textContent).toBe('');
+      expect(button(label).hasAttribute('aria-label')).toBe(false);
       expect(button(label).querySelector('svg')).not.toBeNull();
     }
   });

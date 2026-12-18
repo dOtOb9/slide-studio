@@ -73,14 +73,14 @@ export default function myPlugin(api) {   // api: アプリの API（plugin-api 
 
 部品の ctx は 1.5 では変わらない（書き出しは部品からでなく、土台が出すボタンから始まる）。
 
-**書き出しの形式**（`exporters` の各項目。1.5 から）: 土台が、有効なプラグインの形式ごとにツールバーへアイコンのボタンを出す。
+**書き出しの形式**（`exporters` の各項目。1.5 から）: 土台が、有効なプラグインの形式ごとにツールバーへボタン（アイコンと、`title` のラベル）を出す。
 押されると先に保存先を選ばせ（ファイルシステムアクセス API が無ければダウンロード）、そのあとで `export` を呼んで、返った Blob をそのファイルに書く。
 候補のファイル名は「開いたファイルの名前（拡張子なし）-id.extension」。読み込めていない画像があれば、書き出す前に続けるかを聞く。
 
 | 欄 | 約束 |
 |---|---|
 | `id` | プラグインの中で重ならない、英小文字で始まる英小文字・数字・ハイフン。ファイル名の候補にも使う |
-| `title` | 形式の名前（空でない文字列）。ボタンのツールチップと、保存先のピッカーの種類の説明に出る |
+| `title` | 形式の名前（空でない文字列）。ボタンのラベル・ツールチップと、保存先のピッカーの種類の説明に出る（ラベルになるので短くする） |
 | `extension` / `mimeType` | 拡張子（点を付けない英小文字・数字。例: `html`）と MIME 型（例: `text/html`） |
 | `icon` | 任意。ボタンのアイコンの SVG の文字列（`<svg` で始まる。24×24 の viewBox で `stroke="currentColor"` にすると他のボタンとそろう）。無ければ既定のアイコン |
 | `export({ deck, images, fileName })` | Blob か Promise<Blob> を返す。`images` は Deck が使っている、中身のある画像だけ（パス → Blob）。例外・Blob でない値は断られ、理由が画面に出る |
@@ -125,14 +125,30 @@ api.updateElement(deck, slideId, id, { style: 'padding:0 calc(var(--el-w, 360px)
 ## 部品の見た目（共通のクラスと色）
 
 部品をアプリと同じ見た目にするには、アプリのスタイルにある次のクラスと CSS 変数を使う（API 1.1 から）。
-アプリの UI の方針: 区切りは線でなく背景の色差と余白で表し、ボタンはアイコンにして説明はツールチップ（`title`）に書く。
+アプリの UI の方針: 区切りは線でなく背景の色差と余白で表す。ボタンはアイコンだけにせず、アイコンの下に短い文字のラベルを付け、長い説明とショートカットはツールチップ（`title`）に書く。
 
 | クラス | 用途 |
 |---|---|
-| `button.icon-button` | アイコンだけのボタン（32px 四方）。中に SVG（24×24 の viewBox、`stroke="currentColor"`）を入れると 18px で表示され、hover・無効の色に従う。`title` と `aria-label` に説明を書く |
+| `button.icon-button` | アイコンのボタン。中に SVG（24×24 の viewBox、`stroke="currentColor"`）を入れると 18px で表示され、hover・無効・押された状態（`aria-pressed` / `aria-expanded`）の色に従う。`title` に説明を書く |
+| `span.icon-button-label` | `.icon-button` の中の SVG の後ろに置くと、アイコンの下に小さな文字のラベルが出る（ボタンは高さ 42px になる。1.8 から）。何をするかが分かる 2〜5 文字ほどの言葉にする。読み上げの名前はこのラベルになるので、`aria-label` は付けない |
 | `button.button` | 文字のボタン（どうしても文字が要るとき） |
 
-ツールバーの部品は、くぼんだ背景のまとまりの中に置かれる（中のボタンは背景が透明になる）。
+ツールバーの部品は、くぼんだ背景のまとまりの中に置かれる（中のボタンは背景が透明になる。窓の幅が足りないと、まとまりの中でも折り返す）。
+ラベルの付け方（手本は examples/sticky-note）:
+
+```js
+const button = document.createElement('button');
+button.className = 'icon-button';
+button.innerHTML = ICON_SVG;
+const label = document.createElement('span');
+label.className = 'icon-button-label';
+label.textContent = '付箋';
+button.append(label);
+button.title = '付箋を貼る';
+```
+
+ラベルの無い `.icon-button`（1.7 までの書き方）も、今までどおり 32px 四方のアイコンだけのボタンとして出る。
+同梱のプラグイン（React）は `src/plugin-api/IconButton.tsx` の `IconButton`（`label` が必須、`title` は任意）を使う。
 アイコンはアプリと同じ [lucide](https://lucide.dev)（ISC ライセンス）の形を写すとそろう。手本は examples/sticky-note。
 
 | CSS 変数 | 意味 |
@@ -155,8 +171,9 @@ api.updateElement(deck, slideId, id, { style: 'padding:0 calc(var(--el-w, 360px)
 | 1.5 | Plugin の `exporters`（書き出しの形式。土台がボタンを出して保存先を選ばせる）と、書き出しに使う `renderSlideHtml` / `baseCss` / `dataUriSrc` |
 | 1.6 | `updateElement` の `style`（要素の見た目を変える）と、重なり順を変える `moveElement`（書式・整列のプラグインが土台を触らずに作れるように） |
 | 1.7 | 描いた各要素の `style` に、要素の大きさの CSS の変数 `--el-w` / `--el-h`（上の「要素の大きさの変数」。三角形・星の文字を、grid を使わずに図形の幅に比べた余白で内側に置けるように） |
+| 1.8 | ボタンの目に見えるラベルのクラス `.icon-button-label`（上の「部品の見た目」。アイコンだけのボタンでは何のボタンか分からなかったため） |
 
 型の一覧は [src/plugin-api/index.ts](../src/plugin-api/index.ts)。
 
-読み込み: ツールバーのパズルのアイコン（プラグイン）→ ファイルのアイコン（ファイルから読み込む）か、URL を入れて → のアイコン
+読み込み: ツールバーの「プラグイン」→「ファイルから」（ファイルから読み込む）か、URL を入れて「読み込む」
 （URL の場合は、そのサーバーが CORS を許可している必要がある）。

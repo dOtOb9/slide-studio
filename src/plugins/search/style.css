@@ -10,6 +10,8 @@
   gap: 6px;
   width: 340px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 100% - 12px);
+  overflow-y: auto;
   padding: 8px;
   border-radius: 10px;
   background: var(--bg-surface);

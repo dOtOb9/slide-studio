@@ -35,13 +35,14 @@ afterEach(() => {
 
 const render = (model: Model, dispatch: (msg: Msg) => void) =>
   act(async () => root.render(<ShapesToolbar model={model} dispatch={dispatch} />));
-const labels = () => [...container.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const labels = () => [...container.querySelectorAll('button')].map((b) => b.title);
+const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[title="${label}"]`)!;
 
 describe('ShapesToolbar（図形のボタン）', () => {
   it('はじめは既存の4つと開閉のボタンだけを出し、ほかの図形は閉じている', async () => {
     await render(initModel(parseDeck(sample), 't.html'), () => {});
     expect(labels()).toEqual([...ALWAYS_SHOWN, OPEN_MORE]);
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['テキスト', '四角', '円', '矢印', 'ほかの図形']);
     expect(button(OPEN_MORE).getAttribute('aria-expanded')).toBe('false');
   });
 

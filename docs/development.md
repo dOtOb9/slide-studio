@@ -123,6 +123,7 @@ src/
   plugin-api/     ← プラグインに公開する API（docs/plugins.md）
     index.ts        型・関数・API_VERSION・外部プラグインに渡す api
     react.tsx       React で書いた部品をプラグインの部品にする橋渡し（reactView）
+    IconButton.tsx  アイコンの下に短いラベルを出すボタン（説明とショートカットはツールチップ）。アプリの部品と同梱のプラグインが使う
   plugins/        ← 個々の機能（土台を触らずに足せる。AGENTS.md「プラグインの足し方」）
     host.ts         プラグインホスト（実行時の登録・有効／無効、Msg とキーの振り分け）
     builtin.ts      同梱のプラグインの一覧（起動時に登録する）
@@ -160,7 +161,6 @@ src/
   components/     ← 画面部品（Model を読んで描画し、Msg を送る）
     Toolbar.tsx        開く・元に戻す・やり直し
     ExportButtons.tsx  プラグインの書き出しの形式ごとのボタン（保存先を選んで書き出す）
-    IconButton.tsx     アイコンだけのボタン（説明はツールチップ）
     PluginSlot.tsx     プラグインの部品を置く場所（mount / unmount を呼ぶ）
     PluginManager.tsx  プラグインの一覧（有効／無効・読み込み）
     ThumbnailList.tsx  スライド一覧

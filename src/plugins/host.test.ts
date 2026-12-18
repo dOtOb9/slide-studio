@@ -367,7 +367,6 @@ describe('API 1.6（updateElement の style と moveElement を足した）の�
 
 describe('API 1.7（描いた要素の大きさを CSS の変数 --el-w / --el-h で読める）の後方互換', () => {
   it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6'])('apiVersion %s のプラグインも登録でき、api.renderSlideHtml の描画は今までの style の後ろに変数を足しただけ', (version) => {
-    expect(API_VERSION).toBe('1.7');
     expect(isCompatible(version)).toBe(true);
     let drawn = '';
     registerPlugin(
@@ -526,5 +525,32 @@ describe('pluginFromModule（外部プラグインのモジュール）', () => 
 
   it('default export が無ければ断る', () => {
     expect(() => pluginFromModule({}, api)).toThrow('export default がありません');
+  });
+});
+
+describe('API 1.8（ボタンの目に見えるラベルのクラス .icon-button-label）の後方互換', () => {
+  it.each(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7'])('apiVersion %s のプラグインも登録でき、ラベルの無いアイコンだけのボタン（.icon-button）を部品の中に置ける', (version) => {
+    expect(API_VERSION).toBe('1.8');
+    expect(isCompatible(version)).toBe(true);
+    registerPlugin(
+      {
+        name: 'old',
+        apiVersion: version,
+        toolbar: {
+          mount(container: HTMLElement) {
+            const button = document.createElement('button');
+            button.className = 'icon-button';
+            button.innerHTML = '<svg viewBox="0 0 24 24"></svg>';
+            container.append(button);
+            return () => button.remove();
+          },
+        },
+      },
+      'external',
+    );
+    const container = document.createElement('div');
+    listPlugins()[0].plugin.toolbar!.mount(container, pluginContext);
+    expect(container.querySelector('button.icon-button svg')).not.toBeNull();
+    expect(listPlugins()[0].enabled).toBe(true);
   });
 });

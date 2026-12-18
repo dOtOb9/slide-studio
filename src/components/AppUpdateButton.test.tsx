@@ -39,11 +39,11 @@ describe('更新のボタン（ツールバー）', () => {
     expect(container.childElementCount).toBe(0);
   });
 
-  it('新しい版があればアイコンを出し、説明に版を書き、押すと更新を始める', async () => {
+  it('新しい版があれば「アプリ更新」のボタンを出し、説明に版を書き、押すと更新を始める', async () => {
     await act(async () => root.render(<AppUpdateButton />));
     await send(FOUND);
     expect(button()?.title).toContain('1.2.0');
-    expect(button()?.getAttribute('aria-label')).toBe(button()?.title);
+    expect(button()?.textContent).toBe('アプリ更新');
     button()?.click();
     expect(updateApp).toHaveBeenCalledOnce();
   });

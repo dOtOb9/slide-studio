@@ -66,14 +66,14 @@ describe('色のパレットを窓の内側に置く（main の合流の確認 #
 
   it('ボタンが窓の右端に近いと、パレットの右端が窓の内側に来るように左へずらして開く', () => {
     act(() => root.render(createElement(FormatToolbar, { model: selectingCircle(), dispatch: () => {} })));
-    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="文字の色"]')!.click());
+    act(() => container.querySelector<HTMLButtonElement>('button[title="文字の色"]')!.click());
     const expectedShift = BUTTON_LEFT + PALETTE_WIDTH - (WINDOW_WIDTH - WINDOW_EDGE_GAP_PX);
     expect(palette().style.left).toBe(`${-expectedShift}px`);
   });
 
   it('窓の幅が変わったら置き直す', () => {
     act(() => root.render(createElement(FormatToolbar, { model: selectingCircle(), dispatch: () => {} })));
-    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="塗り"]')!.click());
+    act(() => container.querySelector<HTMLButtonElement>('button[title="塗り"]')!.click());
     act(() => {
       vi.stubGlobal('innerWidth', 2000);
       window.dispatchEvent(new Event('resize'));

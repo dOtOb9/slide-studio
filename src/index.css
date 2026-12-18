@@ -46,6 +46,7 @@ body {
 }
 .toolbar .group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   padding: 2px;
@@ -75,6 +76,14 @@ body {
   color: var(--fg-muted);
 }
 .icon-button svg { width: 18px; height: 18px; flex: none; }
+.icon-button:has(> .icon-button-label) {
+  flex-direction: column;
+  gap: 1px;
+  min-width: 40px;
+  height: 42px;
+  padding: 2px 6px;
+}
+.icon-button-label { font-size: 11px; line-height: 13px; }
 :where(.group, .plugin-panel) .button, :where(.group, .plugin-panel) .icon-button { background: transparent; }
 .button:hover, .icon-button:hover { background: var(--bg-hover); color: var(--fg); }
 .button:disabled, .icon-button:disabled { opacity: .35; cursor: default; background: transparent; color: var(--fg-muted); }
@@ -106,6 +115,8 @@ body {
   top: calc(100% + 4px);
   right: 12px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 100% - 12px);
+  overflow-y: auto;
   z-index: 10;
   width: 400px;
   padding: 12px;
